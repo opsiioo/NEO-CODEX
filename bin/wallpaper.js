@@ -2,7 +2,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {createHash} from 'node:crypto';
 import {readFile,stat,realpath} from 'node:fs/promises';
-import {createReadStream} from 'node:fs';
+import {open} from 'node:fs/promises';
 import path from 'node:path';
 const run=promisify(execFile), options={windowsHide:true,timeout:4000,maxBuffer:1024*1024};
 const formats={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp','.avif':'image/avif','.gif':'image/gif','.mp4':'video/mp4','.webm':'video/webm'};
@@ -72,15 +72,16 @@ export function provider(getCurrent=currentFile,getList=api){
       for(let i=0;i<arr.length;i+=20)result.push(...await Promise.all(arr.slice(i,i+20).map(o=>register(o,true).catch(()=>null))));
       return result.filter(Boolean);
     },
-    async send(id,range,res){
+    async chunk(id,offset){
       const entry=items.get(id);
-      if(!entry||await realpath(entry.file)!==entry.file){res.writeHead(404).end();return}
-      const {file,item:{size,type}}=entry;
-      const match=range?.match(/^bytes=(\d+)-(\d*)$/);
-      const start=match?Number(match[1]):0,end=match?.[2]?Math.min(Number(match[2]),size-1):size-1;
-      if((range&&!match)||start>end||start>=size){res.writeHead(416,{'Content-Range':'bytes */'+size}).end();return}
-      res.writeHead(range?206:200,{'Content-Type':type,'Content-Length':end-start+1,'Accept-Ranges':'bytes',...(range?{'Content-Range':'bytes '+start+'-'+end+'/'+size}:{})});
-      createReadStream(file,{start,end}).on('error',()=>res.destroy()).pipe(res);
+      if(!entry||!Number.isSafeInteger(offset)||offset<0||offset>=entry.item.size||entry.item.size>104857600||await realpath(entry.file)!==entry.file)throw Error('壁纸不可用，请重新选择。');
+      const handle=await open(entry.file,'r');
+      try{
+        const bytes=Buffer.alloc(Math.min(524288,entry.item.size-offset));
+        const {bytesRead}=await handle.read(bytes,0,bytes.length,offset);
+        if(bytesRead!==bytes.length)throw Error('壁纸已改变，请重新选择。');
+        return bytes.toString('base64');
+      }finally{await handle.close()}
     }
   };
 }

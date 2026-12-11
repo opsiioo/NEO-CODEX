@@ -1,0 +1,39 @@
+html.neo-on{background:#10283d!important;color-scheme:dark;--neo-sheen:radial-gradient(260px circle at var(--nx,15%) var(--ny,0%),rgb(235 250 255 / var(--neo-shine)),transparent 90%);--neo-layer:linear-gradient(122deg,#f3fcff15,transparent 55%,#d9efff0c),rgb(10 27 44 / var(--neo-opacity));--neo-edge:inset 0 1px 0 #ffffff42,inset 0 -1px 1px #fbfdff14,0 16px 42px #031b3428;--neo-blur:blur(var(--neo-blur-radius)) saturate(var(--neo-sat))}
+html.neo-on body{background:transparent!important;isolation:isolate}
+html.neo-on [data-neo-glass]{background:var(--neo-sheen),var(--neo-layer)!important;backdrop-filter:var(--neo-blur)!important;color:#f8fbff!important;border:1px solid #effaff40!important;box-shadow:var(--neo-edge)!important}
+
+html.neo-on [data-neo-glass="composer"]{border-radius:var(--neo-round)!important}
+html.neo-on body{--text-primary:#f4faff;--text-secondary:#dce7f2;--token-text-primary:#f4faff;--token-text-secondary:#dce7f2;--color-token-text-primary:#f4faff;--color-token-text-secondary:#dce7f2;--sidebar-surface-primary:transparent;--main-surface-primary:transparent;--token-main-surface-primary:transparent;--token-sidebar-surface-primary:transparent;--bg-primary:transparent;--bg-secondary:#193047;--bg-tertiary:#223a50;--surface-hover:#ffffff22;--message-surface:#112c47b3;color:#f4faff!important}
+html.neo-on :is(#root,[data-app-shell-page-surface],[data-app-shell-surface-backing],[data-app-shell-main-pane],[data-app-shell-tab-panel-controller],[data-app-shell-active-page="true"],[data-app-shell-shared-local-frame],[data-app-shell-frame],[data-app-shell-main-surface],[data-app-shell-pane-content-viewport],[data-neo-clear],[data-app-shell-leading-sidebar],[data-app-shell-page-sidebar]):not([data-neo-glass]){background:transparent!important}
+html.neo-on :is([data-neo-glass] :is(.bg-token-bg-primary,.bg-token-composer-surface-primary,.bg-token-sidebar-surface-primary,.bg-token-main-surface-primary),[data-composer-input]){background:transparent!important;color:inherit!important}
+html.neo-on :is(dialog,[role=dialog],[role=menu],[role=listbox],[data-radix-popper-content-wrapper]>div){--bg-primary:#142a3d;--main-surface-primary:#142a3d;--sidebar-surface-primary:#142a3d;background-color:#142a3dfa!important;color:#f4faff!important}
+html.neo-on :is([data-message-author-role],main h1,.markdown,.prose){color:#f5faff!important;text-shadow:0 1px 5px #02162c7a}
+html.neo-on  :is([data-message-author-role=assistant],[data-turn-transcript]){border-radius:20px;background:rgb(8 23 38 / max(.55,var(--neo-opacity)));backdrop-filter:blur(15px)}
+html.neo-on :is([data-neo-glass="side"],[data-neo-glass="top"]) :is(button,a):hover{background-color:#e8f7ff1e!important}
+html.neo-on [data-neo-glass="side"]{border-width:0 1px 0 0!important}
+html.neo-on [data-neo-glass="top"]{border-width:0 0 1px 0!important}
+html.neo-on [data-neo-glass="composer"]:focus-within{outline:1px solid #c9ebff90}
+html.neo-on.neo-refraction [data-neo-glass].neo-lens{backdrop-filter:blur(var(--neo-blur-radius)) saturate(var(--neo-sat)) url("#neo-rim-filter")!important}
+@media(forced-colors:active){html.neo-on body{background:Canvas!important}}
+
+
+/* Match the combined Windows shell. Preserve the original layout and drag areas. */
+html.neo-on :is([data-app-shell-left-panel-appearance],[data-app-shell-main-surface],[data-app-shell-page-surface]){
+ --color-token-text-primary:#f6fbff;--color-token-text-secondary:#dceaf7;
+ --color-token-sidebar-surface-primary:transparent;--color-token-main-surface-primary:transparent;
+ --color-token-bg-primary:transparent;--color-token-bg-secondary:rgb(22 39 57 / .85);
+ --color-token-bg-tertiary:rgb(26 48 66 / .85);--color-token-text-tertiary:#c3d4e1;
+ color:#f1f8ff!important;
+}
+html.neo-on :is([data-app-shell-page-surface],[data-app-shell-main-surface],[data-app-shell-surface-backing],[data-app-shell-pane-content-viewport])::before,
+html.neo-on :is([data-app-shell-page-surface],[data-app-shell-main-surface],[data-app-shell-surface-backing],[data-app-shell-pane-content-viewport])::after{
+ background-color:transparent!important;background-image:none!important;
+}
+html.neo-on [data-neo-glass="side"] [data-sidebar-nav-list]{background:transparent!important}
+html.neo-on [data-neo-glass="side"] :is([aria-selected="true"],[aria-current="page"]){background:#e3f4ff28!important;border-radius:10px}
+html.neo-on [data-neo-glass="composer"] :is([contenteditable],[data-composer-input],[data-composer-input-layout]){color:#f8fbff!important;caret-color:#edfaff;background:transparent!important}
+html.neo-on [data-neo-glass="composer"] [data-placeholder]::before{color:#e3eef9c9!important}
+html.neo-on :is([data-turn-response],[data-thread-title],[data-app-shell-left-panel-appearance]){text-shadow:0 1px 4px #051b314a}
+html.neo-on :is([role=menu],[role=dialog],dialog,[role=listbox]){--color-token-bg-primary:#152b40;--color-token-bg-secondary:#193047}
+html.neo-on [data-neo-glass]{outline-offset:-1px;transition:box-shadow .2s ease}
+@media(prefers-reduced-motion:reduce){html.neo-on [data-neo-glass]{transition:none}}

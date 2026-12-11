@@ -1,4 +1,4 @@
 @echo off
 cd /d "%~dp0"
-node bin\neo-skin.js install
+node bin\neo-skin.js off
 pause

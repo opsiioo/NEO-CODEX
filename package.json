@@ -1,7 +1,12 @@
 {
-  "name":"neo-skin","version":"1.0.0","description":"Liquid glass and dot motion for ChatGPT and Codex",
-  "license":"MIT","type":"module","bin":{"neo-skin":"./bin/neo-skin.js"},
-  "scripts":{"test":"node --test test/*.test.js","preview":"node bin/neo-skin.js preview"},
-  "files":["app","extension","bin","test","skills",".agents/plugins/marketplace.json",".codex-plugin/plugin.json","*.txt","README.md","LICENSE"],
-  "engines":{"node":">=20"}
+  "name": "neo-skin",
+  "version": "2.0.0",
+  "description": "In-window appearance layer for the combined ChatGPT and Codex Windows desktop application",
+  "license": "MIT",
+  "type":"module",
+  "bin":{"neo-skin":"./bin/neo-skin.js"},
+  "engines":{"node":">=20"},
+  "os":["win32"],
+  "scripts":{"test":"node --test test/*.test.js"},
+  "files":["bin","skin","dreamskin","test","*.cmd","*.txt","README.md","LICENSE"]
 }

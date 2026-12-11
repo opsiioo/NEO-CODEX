@@ -1,81 +1,42 @@
-# NEO-SKIN
+# NEO-SKIN 2.0 · Windows 桌面专版
 
-为 ChatGPT 与 Codex 设计的液态玻璃皮肤。背景可以使用内置雪山湖景、自己上传的图片，或由 Windows 上的 Wallpaper Engine 提供。项目为独立开发，未获 OpenAI 或 Wallpaper Engine 官方背书。
+在官方 ChatGPT / Codex 合并版桌面窗口内更改外观。消息、历史记录、模型选择、文件操作与输入框仍由桌面客户端提供。没有聊天代理、独立聊天页、网页扩展或模型 API。
 
-![NEO-SKIN 本地预览与玻璃调节面板](preview.jpg)
+## 直接使用桌面插件
 
-## 快速开始
+需要 Microsoft Store 的 OpenAI.Codex 合并版和 Node.js 20 以上。建议先保存草稿并从托盘退出 ChatGPT。
 
-需要 Node.js 20 或更高版本。运行时没有第三方 npm 依赖。Windows 用户可解压项目 ZIP，双击 `Preview.cmd` 体验外观，或打开 PowerShell 在解压目录执行以下命令。
+- 下载 [Windows 桌面专版](downloads/NEO-SKIN-Desktop-2.0.0.zip)，解压到固定位置，双击 **ChatGPT + Codex.cmd**。它会启动这台电脑已安装的官方 ChatGPT.exe，同时将样式加载到其主窗口。两个工作区共用该入口。
+- 在原窗口点右侧点阵按钮，或按 **Alt + Shift + G** 调整玻璃、AI 动效和壁纸。Esc 收起。每次使用皮肤时均从专用入口启动。桌面客户端已运行时不强制结束进程。
+- 玻璃提供清透、柔雾、深海预设，可调不透明度、背景模糊、高光、输入框边缘折射、圆角和饱和度。可分别关闭追光视差和点击波纹。点阵支持六种运动、三种形状、速度、密度、颜色、辉光和减少动态效果。生成状态依赖原窗口的停止按钮等界面标记。
+- “壁纸”可上传本地图片（JPG、PNG、WebP、AVIF，最多 20 MB）。也可启动 Wallpaper Engine，再点“跟随当前”。通过 [getWallpaper](https://help.wallpaperengine.io/en/functionality/cli.html) 获取主屏项目，仅解析该项目。图片直接显示、可解码的 MP4/WebM 静音循环，场景与网页项目使用预览图，媒体上限 100 MB。另有 [DSH 兼容接口](https://github.com/marlonLau/dsh-wallpaper-engine) 选图，需本机已提供 26384 接口。不会遍历 Steam 库。
+- 关闭面板的“启用皮肤”或运行 Restore.cmd 可停用。完全退出后从官方原图标打开可恢复原窗口。不会更改 WindowsApps、app.asar、官方签名或账号配置。
+
+## CLI
+
+在下载了 [CLI 包](downloads/neo-skin-2.0.0.tgz) 的目录执行。没有全局安装时，可在解压目录用 `node bin/neo-skin.js` 替代 `neo-skin`。
 
 ```powershell
-node .\bin\neo-skin.js preview
-```
-
-如需全局命令，在安装包所在目录执行以下命令。仓库是私有的，使用 Git 安装时需先获得访问权限。
-
-```powershell
-npm install -g .\neo-skin-1.0.0.tgz
+npm.cmd install -g .\neo-skin-2.0.0.tgz
 neo-skin install
+neo-skin doctor
+neo-skin start
 ```
 
-也可以直接从已授权的 GitHub 仓库安装。
+install 创建本机入口 `%LOCALAPPDATA%\NEO-SKIN\ChatGPT + Codex.cmd`，不会重启程序。start 在终端运行时请保持终端开启。status 查看最近的窗口检测结果，off 停用，on 启用。卸载时退出应用并执行 `npm.cmd uninstall -g neo-skin`。专用目录内有本机设置、图片和独立配置文件，如需清理请先确认没有需要保留的数据。1.x 旧版扩展可自行在原浏览器移除，2.0 不会启动它。
 
-```powershell
-npm install -g git+https://github.com/opsiioo/NEO-SKIN.git
-neo-skin install
-```
+## 已有 Codex Dream Skin
 
-没有全局安装时，可以在解压目录用 `node .\bin\neo-skin.js` 代替下文的 `neo-skin`。在 PowerShell 禁止运行 npm 脚本的环境中，可使用 `npm.cmd` 和 `neo-skin.cmd`。
+只想导入视觉主题时，用 [NEO-SKIN 雪山湖畔主题](downloads/NEO-SKIN-DreamSkin.zip)。在 Dream Skin 主题库选择“导入主题 ZIP”，选中 NEO-SKIN · 雪山湖畔，再点击应用。选这个文件时不要解压。它只含 theme.json、theme.css、background.png。不要把整个桌面安装包当成主题导入。两种方式任选其一，避免两个注入器同时运行。
 
-## 选择入口
+简化主题使用 Safe CSS 控制原侧栏、顶栏、项目列表、消息、输入框与弹窗的玻璃效果。主题包不能执行脚本，动态点阵、折射、交互控制面板与 Wallpaper Engine 由桌面专版实现。
 
-| 入口 | 用法与范围 |
-| --- | --- |
-| ChatGPT 与 Codex 网页 | 运行 `neo-skin install` 或双击 `Install.cmd`。在 Chrome 的 `chrome://extensions` 或 Edge 的 `edge://extensions` 开启开发者模式，选择“加载已解压的扩展”，指向命令打印的目录。刷新网站。运行 `neo-skin chatgpt` 或 `neo-skin web` 可打开对应网页。 |
-| Codex 本地对话 | 在项目目录运行 `neo-skin codex`。需要已登录且支持 `exec --ephemeral --ignore-user-config` 的新版 Codex CLI。Windows 需要 PATH 中有 codex.exe。也可以双击 `Codex.cmd`，此时工作目录是解压目录。 |
-| Codex 插件 | 使用下文的 marketplace 命令添加技能。技能帮助启动、安装和还原皮肤，加载技能本身不会改变宿主外观。 |
-| Windows 官方桌面客户端（实验） | 正常完全退出应用，再运行 `neo-skin desktop codex` 或 `neo-skin desktop chatgpt`。需要兼容的合并版 Microsoft Store 安装和可用的 Chromium 私有调试管道。 |
-| Codex 桌面配色 | 运行 `neo-skin theme` 或复制 Codex-theme.txt 的整行，在支持主题导入的深色外观设置中粘贴。配色和窗口透明偏好受宿主支持限制，此入口没有壁纸和点阵。 |
-| 本地外观预览 | `neo-skin preview` 在本机打开预览。发送按钮演示等待状态，无模型请求。Ctrl+C 关闭服务。 |
+## 工作方式与限制
 
-### Codex 插件安装
+参考 [Codex Dream Skin](https://github.com/Fei-Away/Codex-Dream-Skin) 将主题直接加载到官方渲染窗口的做法。NEO-SKIN 独立实现，通过启动时继承的 Chromium 调试管道连接，不监听网络调试端口。仅处理本地 app 协议下具有原生桌面布局特征的窗口。客户端刷新时重新检查，排除外部网页、宠物浮层及辅助窗口。窗口内脚本运行在隔离环境，不读取聊天正文或提交问题。通过独立的 desktop-profile 目录启动官方程序，可能需要在官方程序内重新登录，原配置不迁移。标准图标打开的既有实例不能被直接接管。
 
-在解压后的项目根目录执行。保留该目录，供本地 marketplace 后续使用。
+桌面版依赖客户端允许调试管道和匹配的界面结构。若当前版本不支持，启动器会报告失败。此时可使用上面的 Dream Skin 主题，或在支持导入主题的深色外观设置里粘贴 Codex-theme.txt 中的配色。单独导入配色不含自定义背景与动效。
 
-```powershell
-codex plugin marketplace add .
-codex plugin add neo-skin@neo-skin-local
-```
+已检查 Windows 商店版主程序定位、模拟双工作区切换、原输入框保留、开关、刷新重挂载，以及 Dream Skin v1.5.5 与主分支的主题校验器。官方客户端及真实 Wallpaper Engine 项目的端到端加载情况仍需实机确认。运行 `npm test` 做本地检查。
 
-从有读取权限的 GitHub 账号安装时，第一行可换成 `codex plugin marketplace add opsiioo/NEO-SKIN --ref main`。在新对话中输入“使用 $neo-skin 打开外观预览”。插件是启动助手，无法替代浏览器对扩展启用的确认。参见 [OpenAI 插件文档](https://developers.openai.com/plugins/build/plugins) 与 [Chrome 本地扩展加载说明](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)。
-
-### 调整外观
-
-点击右侧点阵按钮或按 **Alt + Shift + G**。Esc 收起面板。各入口的设置独立保存在本机。
-
-- **玻璃质感** 提供清透、柔雾、深海预设，可调不透明度、模糊、边缘高光、输入框边缘折射、圆角和饱和度。折射通过 SVG 位移贴图实现，取决于浏览器合成能力。可关闭悬停追光、视差和点击水波。
-- **AI 动效** 提供波浪、绽放、雷达、呼吸、心跳、漩涡。支持圆形、方形、菱形，5 到 13 阶奇数点阵、速度、颜色和辉光。系统减少动态效果时自动静止。网页依靠停止生成按钮等可见状态标记识别等待状态，站点更新后可能需要调整选择器。
-- **壁纸** 支持上传 JPG、PNG、WebP、AVIF，最大 20 MB。浏览器在本机缩放到最长边 2400 像素并保存 WebP。可以调暗和虚化壁纸。“恢复默认”会移除保存的自定义图片并关闭跟随。
-
-## Wallpaper Engine
-
-使用浏览器扩展时先运行 `neo-skin bridge` 或 `Wallpaper-Bridge.cmd` 并保持窗口开启。首次连接时按提示允许访问回环地址。CLI 本地界面和实验性桌面模式已内置桥接，无需额外启动。独立离线 HTML 不具备进程访问能力。
-
-1. 启动 Steam 版 Wallpaper Engine。在皮肤面板点“壁纸 → 跟随当前”。Windows 适配器从运行进程定位程序，调用 [官方 getWallpaper 命令](https://help.wallpaperengine.io/en/functionality/cli.html)，获取主屏当前项目。可见时每 20 秒检查一次。
-2. 如果另有兼容服务，可用“接口选图”查询 `127.0.0.1:26384/api/wallpaper/list` 并按标题筛选。这是 [DSH 参考项目](https://github.com/marlonLau/dsh-wallpaper-engine) 使用的兼容接口，无法保证每个 Wallpaper Engine 版本提供。接口不可用时改用“跟随当前”或上传图片。
-3. 只解析程序指定的项目或接口明确列出的媒体。仅支持 Steam 标准路径中的 431960 工坊项目、myprojects 和 defaultprojects。不会遍历本机素材库，不会改变系统桌面。图片直接显示，MP4/WebM 在浏览器可解码时静音循环。场景、网页和应用项目仅显示可用的预览图，不执行第三方项目代码，也不复刻实时渲染。媒体上限 100 MB，视频分段读取后在内存中播放。
-
-## 权限和恢复
-
-- 网页扩展作用域为 chatgpt.com、chat.openai.com、codex.openai.com。它会修改页面外观，不提取聊天文本。浏览器扩展的设置、图片存于扩展本地存储。更新时重新运行 install 并在扩展管理页重新加载。
-- 桥接只监听 127.0.0.1 的 38431 端口，使用随机配对密钥。不要分享安装副本或 bridge.key。默认安装目录为 Windows 的 %LOCALAPPDATA%\NEO-SKIN，其他系统为 ~/.local/share/NEO-SKIN。可通过 NEO_SKIN_HOME 指定专门的空目录。安装包不含配对密钥。
-- 本机 Codex 窗口和预览分别使用 38432、38433 端口。不要分享带密钥的启动链接。在本机 Codex 窗口发送时，当前问题和本页最近最多 8 条上下文会交给已登录的 Codex CLI，可能消耗额度。CLI 使用只读沙箱，仍可按问题读取文件。无写入审批、完整 IDE 或官方历史记录同步。刷新清除本页会话。
-- 桌面启动器仅将脚本送入自行启动的客户端主页面的隔离执行环境。使用子进程私有管道，无网络调试端口，不改写安装包。需要保留终端。客户端版本、二次启动转发、系统策略或重新加载都可能使连接失效。失败时改用网页或 CLI。正常退出再从原图标启动即可恢复。
-- 临时停用请关闭面板底部“启用皮肤”。彻底移除时，在浏览器扩展页删除扩展并刷新网页，停止本地服务，按需移除专用安装目录，执行 `npm uninstall -g neo-skin`。Codex 技能可通过 `codex plugin remove neo-skin@neo-skin-local` 移除。已导入的桌面配色在外观设置中重置。
-
-## 开发和验证
-
-`npm test` 运行 Node 测试，涵盖模拟项目、视频 Range、目录逃逸防护、鉴权、来源校验、桌面地址白名单和发布包检查。Chrome 隔离配置下使用本地测试页面验证了 MV3 扩展、私有管道和界面交互。未在已登录的线上页面、用户的真实 Wallpaper Engine 项目或官方桌面进程中完成端到端验收。
-
-视觉设计参考 [Glisse](https://github.com/0kzh/glisse) 与 [Dot Motion Builder](https://github.com/LerSent001/dot-motion-builder)。背景适配思路参考 [DSH Wallpaper Engine](https://github.com/marlonLau/dsh-wallpaper-engine)。界面、渲染与适配代码独立实现，内置雪山湖景为生成图。代码采用 MIT 许可。
+设计参考 [Glisse](https://github.com/0kzh/glisse) 和 [Dot Motion Builder](https://github.com/LerSent001/dot-motion-builder)。内置雪山湖景为生成图。非官方项目，与 OpenAI、Wallpaper Engine 和上述项目无隶属关系。
