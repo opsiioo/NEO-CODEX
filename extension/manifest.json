@@ -1,0 +1,14 @@
+{
+  "name": "NEO-SKIN · 液态玻璃",
+  "description": "为 ChatGPT 与 Codex 网页提供玻璃界面、AI 点阵和自定义壁纸。可选连接 Wallpaper Engine。",
+  "version": "1.0.0", "manifest_version": 3,
+  "permissions":["storage"],
+  "optional_host_permissions":["http://127.0.0.1/*"],
+  "action":{"default_title":"NEO-SKIN · 切换设置面板"},
+  "background":{"service_worker":"worker.js"},
+  "content_scripts":[{
+    "matches":["https://chatgpt.com/*","https://chat.openai.com/*","https://codex.openai.com/*","https://chatgpt.com/codex/*"],
+    "js":["skin.js"], "css":["skin.css"], "run_at":"document_idle"
+  }],
+  "web_accessible_resources":[{"resources":["alpine.png"],"matches":["https://chatgpt.com/*","https://chat.openai.com/*","https://codex.openai.com/*"]}]
+}

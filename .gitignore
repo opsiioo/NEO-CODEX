@@ -1,0 +1,8 @@
+node_modules/
+*.tgz
+*.zip
+bridge.key
+desktop-prefs.json
+desktop-photo.json
+.env
+.DS_Store

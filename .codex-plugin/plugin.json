@@ -1,0 +1,6 @@
+{
+  "name":"neo-skin","version":"1.0.0",
+  "description":"Install and launch the NEO-SKIN glass interface, customize dot motion and connect Wallpaper Engine.",
+  "skills":"./skills/",
+  "interface":{"displayName":"NEO-SKIN","shortDescription":"ChatGPT 与 Codex 的液态玻璃皮肤","brandColor":"#326691","defaultPrompt":["打开 NEO-SKIN 外观预览","帮我安装 NEO-SKIN 并说明如何恢复"]}
+}

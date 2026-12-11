@@ -1,0 +1,7 @@
+{
+  "name":"neo-skin","version":"1.0.0","description":"Liquid glass and dot motion for ChatGPT and Codex",
+  "license":"MIT","type":"module","bin":{"neo-skin":"./bin/neo-skin.js"},
+  "scripts":{"test":"node --test test/*.test.js","preview":"node bin/neo-skin.js preview"},
+  "files":["app","extension","bin","test","skills",".agents/plugins/marketplace.json",".codex-plugin/plugin.json","*.txt","README.md","LICENSE"],
+  "engines":{"node":">=20"}
+}
