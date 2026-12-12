@@ -56,7 +56,7 @@ export async function appearance(){
     'const sheet=new CSSStyleSheet();sheet.replaceSync('+JSON.stringify(css)+');'+
     'document.adoptedStyleSheets=[...document.adoptedStyleSheets,sheet];await '+skin+
     'const ok=typeof globalThis.neoHealth==="function" && globalThis.neoHealth();'+
-    'if(ok)globalThis.neoMounted=true;return ok})()';
+    'globalThis.neoMounted=typeof globalThis.neoHealth==="function";return ok})()';
   return init;
 }
 
