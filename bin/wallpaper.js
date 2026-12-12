@@ -1,3 +1,4 @@
+import {nativeHost} from './entry.js';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {createHash} from 'node:crypto';
@@ -14,7 +15,8 @@ const clean=s=>s.replace(/^\uFEFF/,'').trim();
 async function currentFile(){
   if(process.platform!=='win32')throw Error('跟随当前壁纸需要 Windows 上运行的 Wallpaper Engine。');
   const system=path.join(process.env.SystemRoot,'System32');
-  const {stdout}=await run(path.join(system,'WindowsPowerShell','v1.0','powershell.exe'),
+  const helper=process.env.NEO_SKIN_HOME&&nativeHost(process.env.NEO_SKIN_HOME);
+  const {stdout}=helper&&process.env.NEO_DESKTOP_HOST===helper?await run(helper,['--wallpaper'],options):await run(path.join(system,'WindowsPowerShell','v1.0','powershell.exe'),
     ['-NoProfile','-NonInteractive','-Command','[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); Get-Process wallpaper64,wallpaper32 -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Path'],options).catch(()=>({stdout:''}));
   const app=clean(stdout);
   if(!local(app)||!/[\\/]wallpaper_engine[\\/]wallpaper(32|64)\.exe$/i.test(app))throw Error('请先启动 Steam 版 Wallpaper Engine。');

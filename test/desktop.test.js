@@ -25,6 +25,15 @@ test('settings use only two dedicated files',async t=>{
  await assert.rejects(request('get','../credentials'));
  await assert.rejects(request('set','photo','file:///private'));await assert.rejects(request('we','untrusted'));
 });
+test('an old window saving a slider cannot re-enable the skin',async t=>{
+ const prefs=settings(await temp(t));
+ await prefs('set','prefs',{enabled:true,blur:14});
+ await Promise.all([prefs('toggle','prefs',{enabled:false}),prefs('save','prefs',{enabled:true,blur:22})]);
+ assert.deepEqual(await prefs('get','prefs'),{enabled:false,blur:22});
+ await prefs('toggle','prefs',{enabled:true});
+ assert.deepEqual(await prefs('get','prefs'),{enabled:true,blur:22});
+ await assert.rejects(prefs('toggle','prefs',{enabled:'true'}));
+});
 test('wallpaper data follows the reported media only, video chunks are bounded',async t=>{
  const root=path.join(await temp(t),'steamapps','workshop','content','431960','123');
  await mkdir(root,{recursive:true});const json=path.join(root,'project.json');

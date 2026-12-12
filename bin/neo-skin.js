@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import {spawn,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {fileURLToPath} from 'node:url';
+import {installLinks,uninstallLinks,checkLinks,nativeHost} from './entry.js';
 import {findClient} from './discovery.js';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -11,12 +11,12 @@ import {pipe} from './pipe.js';
 import {manager,appearance} from './host.js';
 
 const home=process.env.NEO_SKIN_HOME||path.join(process.env.LOCALAPPDATA,'NEO-SKIN');
-const self=fileURLToPath(import.meta.url);
+const native=process.env.NEO_DESKTOP_HOST===nativeHost(home);
 const shell=path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
 const ps=async (code,env={})=>(await promisify(execFile)(shell,['-NoProfile','-NonInteractive','-Command','[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); '+code],{env:{...process.env,...env},windowsHide:true,timeout:15000})).stdout.trim();
 const command=process.argv[2]||'start';
 const ui=process.argv.includes('--ui');
-const findApp=()=>findClient(home,ps);
+const findApp=()=>findClient(home,native?async()=>process.env.NEO_STORE_PATHS||'':ps);
 async function record(state,windows=0){
   await mkdir(home,{recursive:true});
   await writeFile(path.join(home,'desktop-status.json'),JSON.stringify({state,windows,pid:process.pid,time:new Date().toISOString()}));
@@ -30,16 +30,13 @@ async function showStatus(){
 async function install(){
   const app=await findApp();await appearance();
   await mkdir(home,{recursive:true});
-  const entry=path.join(home,'ChatGPT + Codex.cmd');
-  const body=['@echo off','setlocal','set "NEO_CLI='+self.replaceAll('%','%%')+'"','set "NEO_NODE='+process.execPath.replaceAll('%','%%')+'"',
-    'powershell.exe -NoProfile -NonInteractive -Command "Start-Process -FilePath $env:NEO_NODE -ArgumentList (([char]34).ToString()+$env:NEO_CLI+[char]34+\' start --ui\') -WindowStyle Hidden"','if errorlevel 1 pause'].join('\r\n');
-  await writeFile(entry,body+'\r\n');
-  console.log('已安装桌面皮肤入口：\n'+entry+'\n官方主程序：\n'+app+'\n请先正常退出托盘中的 ChatGPT，再用此入口打开。未修改官方文件。');
+  const links=await installLinks(home,app);
+  console.log('已安装 NEO-SKIN CLI 入口\n'+links+'\n请先从托盘完全退出 ChatGPT，再点击 ChatGPT · NEO-SKIN。主界面右侧的开关会记住你的选择。');
 }
 async function launch(){
   const exe=await findApp();
   await appearance();
-  if(process.argv.includes('--check')){console.log('启动前检查通过：'+exe);return}
+  if(process.argv.includes('--check')){if(!native)console.log('启动前检查通过：'+exe);return}
   if(process.argv.includes('--wait-for-exit')){
     const isOpen=async()=> (await ps("if(Get-Process -Name ChatGPT -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:NEO_EXPECTED_EXE }) { 'open' }; exit 0",{NEO_EXPECTED_EXE:exe}))==='open';
     if(await isOpen()){
@@ -52,7 +49,7 @@ async function launch(){
       await wait(1000);
     }
   }
-  console.log('正在启动官方 ChatGPT，请保留此终端窗口。');
+  if(!native)console.log('正在启动官方 ChatGPT，请保留此终端窗口。');
   const profile=path.join(home,'desktop-profile');
   await mkdir(profile,{recursive:true});
   const child=spawn(exe,['--remote-debugging-pipe','--user-data-dir='+profile],{cwd:path.dirname(exe),stdio:['ignore','ignore','pipe','pipe','pipe'],windowsHide:false});
@@ -70,7 +67,7 @@ async function launch(){
       const result=await scan();
       seen ||= result.candidates>0;failed ||= result.failed;
       if(result.count){
-        if(!started)console.log('NEO-SKIN 已加载到官方桌面窗口。Alt + Shift + G 调整外观。');
+        if(!started&&!native)console.log('NEO-SKIN 已加载到官方桌面窗口。Alt + Shift + G 调整外观。');
         started=true;
         await record('已加载',result.count);
       }else if(started)await record('等待主窗口');
@@ -88,6 +85,7 @@ async function launch(){
 async function main(){
   if(process.platform!=='win32')throw Error('本版仅支持 Windows 桌面客户端。');
   if(command==='install')return install();
+  if(command==='uninstall'){await uninstallLinks(home);console.log('已移除本插件的快捷方式和启动入口，保留皮肤偏好及登录配置。');return}
   if(command==='status')return showStatus();
   if(command==='off'||command==='on'){
     await mkdir(home,{recursive:true});
@@ -99,11 +97,11 @@ async function main(){
   }
   if(command==='doctor'){
     const app=await findApp();await appearance();
-    console.log('NEO-SKIN 2.0.1 · Windows 桌面专版\n检测到 '+app+'\n样式资源可读。连接情况须在启动后确认。');return showStatus();
+    console.log('NEO-SKIN 2.1.0 · Windows 桌面专版\n检测到 '+app+'\n样式资源可读。');console.log(await checkLinks(home));return showStatus();
   }
   if(command==='theme')return console.log((await readFile(new URL('../Codex-theme.txt',import.meta.url),'utf8')).trim());
   if(['start','desktop','chatgpt','codex'].includes(command))return launch();
-  console.log('NEO-SKIN 2.0.1 · Windows 桌面专版\nneo-skin install   安装桌面启动入口\nneo-skin start     打开官方 ChatGPT / Codex 并加载皮肤\nneo-skin doctor    检查安装\nneo-skin status    检查连接\nneo-skin on / off  启用或停用样式\nneo-skin theme     输出深色主题导入码');
+  console.log('NEO-SKIN 2.1.0 · Windows 桌面专版\nneo-skin install   安装桌面与开始菜单入口\nneo-skin uninstall 移除入口，保留本机设置\nneo-skin start     打开官方 ChatGPT / Codex 并加载皮肤\nneo-skin doctor    检查安装\nneo-skin status    检查连接\nneo-skin on / off  启用或停用样式\nneo-skin theme     输出深色主题导入码');
 }
 main().catch(async err=>{
   const message=err.code?'桌面启动失败（'+err.code+'）。请执行 neo-skin doctor 检查。':err.message;

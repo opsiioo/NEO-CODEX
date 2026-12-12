@@ -7,7 +7,11 @@ const defaults={enabled:true,preset:0,opacity:46,blur:18,round:26,shine:23,lens:
 const get=k=>request('get',k);
 const put=(k,v)=>request('set',k,v);
 let cfg={...defaults,...await get('prefs')},saveTimer;
-const save=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(()=>put('prefs',cfg).catch(()=>status('设置保存失败',true)),70)};
+const save=(immediate=false)=>{
+ clearTimeout(saveTimer);
+ const persist=()=>request(immediate?'toggle':'save','prefs',cfg).then(()=>$('#saveError').hidden=true,()=>$('#saveError').hidden=false);
+ if(immediate)persist();else saveTimer=setTimeout(persist,70);
+};
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const moving=()=>!reduced.matches&&cfg.enabled&&cfg.animate;
 const create=(tag,id)=>{const el=document.createElement(tag);el.id=id;document.body.append(el);return el};
@@ -28,9 +32,19 @@ label{font-size:13px}output{color:#d6edff;font:12px "Segoe UI";font-variant-nume
 hr{border:none;border-top:1px solid #ebf7ff2b;margin:22px 0 13px}.toggle{height:37px}input[type=checkbox]{appearance:none;width:35px;height:20px;padding:2px;border:1px solid #fff2;border-radius:14px;background:#ecf6ff33;cursor:pointer;margin:0;transition:background .2s}input[type=checkbox]:checked{background:#69baf4}input[type=checkbox]:before{content:'';display:block;background:white;height:14px;width:14px;border-radius:50%;box-shadow:0 1px 4px #27445e66;transition:translate .3s cubic-bezier(.3,1.5,.3,1)}input[type=checkbox]:checked:before{translate:15px}
 footer{border-top:1px solid #eaf8ff26;margin-top:16px;padding-top:12px;color:#e0edfbdb;font-size:12px}footer button{padding:6px 0}footer button:hover{background:transparent;color:white}footer svg{width:15px}footer label{display:flex;gap:8px;align-items:center}
 #dots{width:96px;height:96px;display:block;margin:16px auto}.pair{margin:12px 0}.pair button,.full,select,input[type=search]{font-size:13px;background:#eef7ff16;border:1px solid #e8f6ff30;padding:10px 9px;border-radius:12px}.pair button{flex:1}.full,input[type=search]{width:100%}.pair button:hover,.full:hover{background:#fff3}select{padding:5px 10px}option{background:#1e3348}#thumb{width:100%;height:117px;object-fit:cover;border-radius:15px;display:block;margin-top:17px}.status{font-size:12px;color:#d8ebff;margin:10px 0;overflow-wrap:anywhere}.error{color:#ffe0bb}#list{max-height:160px;overflow:auto;margin-top:8px}#list button{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:12px}input[type=color]{height:28px;background:none;border:none;width:40px}#panel .activeSource{background:#c0e5ff38;box-shadow:inset 0 0 0 1px #c5eaff}
-@media(max-width:520px){#panel{top:12px;right:12px;max-height:calc(100dvh - 24px)}#launch{right:10px;width:36px;height:36px}#busy{top:62px}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#quick{position:absolute;right:15px;top:clamp(54px,14vh,112px);display:grid;justify-items:center;padding:3px 3px 9px;gap:4px;border:1px solid #ffffff54;border-radius:25px;color:#f8fcff;pointer-events:auto;-webkit-app-region:no-drag;background:linear-gradient(142deg,#f0fbff28,#eff9ff04 48%,#abcaff16),#102338a6;backdrop-filter:blur(24px) saturate(145%);box-shadow:inset 0 1px 0 #ffffff54,0 6px 20px #03162c33}
+#quick #launch{position:static;width:38px;height:38px;border:0;background:transparent;box-shadow:none;backdrop-filter:none}
+#quick #launch:hover{background:#ffffff18}
+#quick label{display:flex;align-items:center;height:24px;cursor:pointer}
+#quick input:checked{background:#239ce8;border-color:#c8eeff8a}
+#saveError{position:absolute;right:70px;top:112px;border-radius:12px;background:#261c19;color:#ffead2;padding:8px 12px;z-index:1}
+@media(max-width:520px){#panel{top:12px;right:12px;max-height:calc(100dvh - 24px)}#quick{right:7px}#busy{top:62px}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<div id="quick" role="group" aria-label="NEO-SKIN">
 <button id="launch" title="NEO-SKIN · Alt + Shift + G" aria-label="打开皮肤设置"><canvas width="96" height="96"></canvas></button>
+<label><input id="quickSwitch" role="switch" type="checkbox" data-key="enabled" aria-label="启用 NEO-SKIN 皮肤"></label>
+</div>
+<div id="saveError" role="alert" hidden>未能保存皮肤设置，请检查本机连接。</div>
 <div id="busy" role="status" hidden><canvas width="96" height="96"></canvas>思考中</div>
 <div id="panel" hidden role="dialog" aria-label="NEO-SKIN">
 <header><canvas width="96" height="96"></canvas><strong>NEO-SKIN</strong>
@@ -148,10 +162,13 @@ function apply(){
  $('#follow').classList.toggle('activeSource',cfg.source==='follow');$('#follow').textContent=cfg.source==='follow'?'停止跟随':'跟随当前';
  $('#default').classList.toggle('activeSource',cfg.source==='default');
 
+ $('#quickSwitch').title=cfg.enabled?'关闭 NEO-SKIN 皮肤':'开启 NEO-SKIN 皮肤';
  syncBusy();draw(performance.now());
 }
 all('[data-key]').forEach(input=>input.oninput=()=>{
- const k=input.dataset.key;cfg[k]=input.type==='range'?+input.value:input.type==='checkbox'?input.checked:input.value;
+ const k=input.dataset.key;
+ if(k==='enabled'){setEnabled(input.checked,true);return}
+ cfg[k]=input.type==='range'?+input.value:input.type==='checkbox'?input.checked:input.value;
  if(input.closest('#finish'))cfg.preset=-1;
  apply();save();
 });
@@ -160,14 +177,22 @@ all('[data-preset]').forEach((button,i)=>button.onclick=()=>{
  apply();save();
 });
 function show(tab){
- $('#panel').hidden=!tab;$('#launch').hidden=!!tab;
+ $('#panel').hidden=!tab;$('#quick').hidden=!!tab;
 
- if(!tab)return;
+ if(!tab){draw(performance.now());return}
  all('[data-tab]').forEach(b=>{const on=b.dataset.tab===tab;b.classList.toggle('on',on);$('#'+b.dataset.tab).hidden=!on});
  if(moving())$('#panel').animate([{opacity:0,transform:'scale(.95) translateY(-5px)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.2,.95,.27,1.12)'});
  draw(performance.now());
 }
-globalThis.neoSwitch=enabled=>{cfg.enabled=enabled;show(null);apply();save()};
+function setEnabled(enabled,local=false){
+ if(cfg.enabled===enabled)return;
+ cfg.enabled=enabled;
+ if(!enabled){revision++;attachLens(null);observer.disconnect()}
+ else{observe();adapt();resumeWallpaper()}
+ apply();
+ if(local)save(true);
+}
+globalThis.neoSwitch=enabled=>setEnabled(enabled);
 globalThis.neoHealth=()=>{
  if(!host.isConnected||!bg.isConnected||!panel.querySelector('#panel'))return false;
  if(!cfg.enabled)return bg.hidden;
@@ -184,7 +209,7 @@ window.addEventListener('keydown',e=>{
 },true);
 panel.addEventListener('keydown',e=>e.stopPropagation());
 function switchBase(reset=false){
- revision++;lastId='';if(reset)cfg={...defaults};cfg.source='default';delete cfg.chosen;
+ revision++;lastId='';if(reset)cfg={...defaults,enabled:cfg.enabled};cfg.source='default';delete cfg.chosen;
  mount(base);apply();save();put('photo',null);status('上传图片仅保存在本机。连接壁纸服务后可跟随当前项目或从兼容接口选图。');
  $('#results').hidden=true;
 }
@@ -226,6 +251,7 @@ async function select(item,source,r){
  apply();save();status((source==='follow'?'跟随中 · ':'')+item.title+(item.preview?' · 仅预览图':item.type.startsWith('video/')?' · 静音循环':' · 图片'));
 }
 async function follow(clicked=false){
+ if(!cfg.enabled){status('请先启用皮肤，再跟随当前壁纸。');return}
  if(watching&&!clicked)return;
  const r=clicked?++revision:revision;watching=true;
  try{const item=await we('current');await select(item,'follow',r)}
@@ -286,6 +312,7 @@ function visible(query,root=document){
 }
 function adapt(){
  pending=false;
+ if(!cfg.enabled)return;
  const active=visible(activeSelector)||document;
  const scope=visible('main.main-surface,[data-app-shell-main-surface]',active)||active;
  const selected=new Map(),clear=new Set();
@@ -310,7 +337,7 @@ function adapt(){
 }
 
 const observer=new MutationObserver(()=>{if(!pending){pending=true;setTimeout(adapt,180)}});
-observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-app-shell-active-page','data-is-streaming','data-turn-finishing','aria-label','data-testid','hidden','inert']});
+function observe(){observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-app-shell-active-page','data-is-streaming','data-turn-finishing','aria-label','data-testid','hidden','inert']})}
 let last;
 window.addEventListener('pointermove',e=>{
  if(!moving()||!cfg.tilt||e.pointerType==='touch')return;
@@ -330,11 +357,15 @@ window.addEventListener('pointerdown',e=>{
  const anim=ring.animate([{scale:'.14',opacity:1},{scale:'1.55',opacity:0}],{duration:490,easing:'ease-out'});anim.onfinish=()=>ring.remove();
 },{passive:true});
 status('图片只存于本机。跟随当前会连接已运行的 Wallpaper Engine。');
+if(cfg.enabled)observe();
 adapt();apply();
 if(cfg.source==='photo'){const photo=await get('photo');if(photo?.startsWith('data:image/webp;base64,'))mount(photo)}
-if(cfg.enabled&&cfg.source==='follow')follow();
-if(cfg.enabled&&cfg.source==='api')void(async()=>{
+function resumeWallpaper(){
+ if(cfg.source==='follow')follow();
+ if(cfg.source==='api'&&lastId!==cfg.chosen)void(async()=>{
  try{const r=revision;const item=(await we('list')).find(o=>o.id===cfg.chosen);if(item)await select(item,'api',r);else status('之前选取的项目不可用。',true)}
  catch(e){status(e.message,true)}
-})();
+ })();
+}
+if(cfg.enabled)resumeWallpaper();
 })();

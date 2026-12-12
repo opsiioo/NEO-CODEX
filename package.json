@@ -1,12 +1,29 @@
 {
   "name": "neo-skin",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "In-window appearance layer for the combined ChatGPT and Codex Windows desktop application",
   "license": "MIT",
-  "type":"module",
-  "bin":{"neo-skin":"./bin/neo-skin.js"},
-  "engines":{"node":">=20"},
-  "os":["win32"],
-  "scripts":{"test":"node --test test/*.test.js"},
-  "files":["bin","skin","dreamskin","test","*.cmd","*.txt","README.md","LICENSE"]
+  "type": "module",
+  "bin": {
+    "neo-skin": "./bin/neo-skin.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "os": [
+    "win32"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "files": [
+    "bin",
+    "skin",
+    "dreamskin",
+    "test",
+    "*.cmd",
+    "*.txt",
+    "README.md",
+    "LICENSE"
+  ]
 }

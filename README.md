@@ -1,31 +1,36 @@
-# NEO-SKIN 2.0 · Windows 桌面专版
+# NEO-SKIN 2.1 · Windows 桌面 CLI 皮肤插件
 
-在官方 ChatGPT / Codex 合并版桌面窗口内更改外观。消息、历史记录、模型选择、文件操作与输入框仍由桌面客户端提供。没有聊天代理、独立聊天页、网页扩展或模型 API。
+用 npm 安装，之后从 **ChatGPT · NEO-SKIN** 打开官方 ChatGPT / Codex 合并版。右侧点阵下方的开关控制皮肤，退出后记住上一次选择。日常使用无需打开终端。
 
-## 直接使用桌面插件
+## 安装一次
 
-需要 Microsoft Store 的 OpenAI.Codex 合并版和 Node.js 20 以上。建议先保存草稿并从托盘退出 ChatGPT。
-
-- 下载 [Windows 桌面专版](downloads/NEO-SKIN-Desktop-2.0.1.zip)，解压到固定位置，双击 **Start-NEO-SKIN.cmd**，保留终端。若检测到正在运行的 ChatGPT，启动器会等待最多 5 分钟，等你从系统托盘退出后再启动。完全退出后也可用 **ChatGPT + Codex.cmd** 隐藏终端。它会启动这台电脑已安装的官方 ChatGPT.exe，同时将样式加载到其主窗口。两个工作区共用该入口。
-- 在原窗口点右侧点阵按钮，或按 **Alt + Shift + G** 调整玻璃、AI 动效和壁纸。Esc 收起。每次使用皮肤时均从专用入口启动。桌面客户端已运行时不强制结束进程。
-- 玻璃提供清透、柔雾、深海预设，可调不透明度、背景模糊、高光、输入框边缘折射、圆角和饱和度。可分别关闭追光视差和点击波纹。点阵支持六种运动、三种形状、速度、密度、颜色、辉光和减少动态效果。生成状态依赖原窗口的停止按钮等界面标记。
-- “壁纸”可上传本地图片（JPG、PNG、WebP、AVIF，最多 20 MB）。也可启动 Wallpaper Engine，再点“跟随当前”。通过 [getWallpaper](https://help.wallpaperengine.io/en/functionality/cli.html) 获取主屏项目，仅解析该项目。图片直接显示、可解码的 MP4/WebM 静音循环，场景与网页项目使用预览图，媒体上限 100 MB。另有 [DSH 兼容接口](https://github.com/marlonLau/dsh-wallpaper-engine) 选图，需本机已提供 26384 接口。不会遍历 Steam 库。
-- 关闭面板的“启用皮肤”或运行 Restore.cmd 可停用。完全退出后从官方原图标打开可恢复原窗口。不会更改 WindowsApps、app.asar、官方签名或账号配置。
-
-## CLI
-
-在下载了 [CLI 包](downloads/neo-skin-2.0.1.tgz) 的目录执行。没有全局安装时，可在解压目录用 `node bin/neo-skin.js` 替代 `neo-skin`。
+适用于 Windows 的 Microsoft Store OpenAI.Codex 合并版，需要 Node.js 20 或更高版本，以及 Windows .NET Framework 自带的 C# 编译器。安装前先保存工作并从系统托盘完全退出 ChatGPT。使用有仓库访问权限的 Git 账号执行以下命令。
 
 ```powershell
-npm.cmd install -g .\neo-skin-2.0.1.tgz
+npm.cmd install -g git+https://github.com/opsiioo/NEO-SKIN.git
 neo-skin.cmd install
-neo-skin.cmd doctor
-neo-skin.cmd start
 ```
 
-PowerShell 5.1 推荐显式使用 .cmd 入口，无需修改系统脚本执行策略。若提示无法定位程序，请先打开官方 ChatGPT，再运行 neo-skin.cmd install，让它重新记录商店版路径。之后正常退出托盘里的 ChatGPT 再启动皮肤。
+也可下载 [CLI 安装包](downloads/neo-skin-2.1.0.tgz)，在下载目录运行 `npm.cmd install -g .\neo-skin-2.1.0.tgz`，再执行 `neo-skin.cmd install`。PowerShell 5.1 使用 .cmd 入口，无需改变系统执行策略。更新时重复安装命令。
 
-install 创建本机入口 `%LOCALAPPDATA%\NEO-SKIN\ChatGPT + Codex.cmd`，不会重启程序。start 在终端运行时请保持终端开启。status 查看最近的窗口检测结果，off 停用，on 启用。卸载时退出应用并执行 `npm.cmd uninstall -g neo-skin`。专用目录内有本机设置、图片和独立配置文件，如需清理请先确认没有需要保留的数据。1.x 旧版扩展可自行在原浏览器移除，2.0 不会启动它。
+1. 在桌面或开始菜单打开 **ChatGPT · NEO-SKIN**。可把这个快捷方式固定到任务栏。首次使用独立配置时可能需要在官方窗口登录。
+2. 直接点主界面右侧的小开关。关闭后恢复原外观，保留点阵和开关。重新启用无需重启。已经打开的插件窗口同步开关状态。
+3. 点上方点阵或按 **Alt + Shift + G** 调整外观。按 Esc 收起。ChatGPT 与 Codex 工作区共用设置。
+
+**启动范围**　这是通过 CLI 部署的第三方外观插件。它需要在官方客户端启动时建立私有管道，无法附加到已启动的普通实例。原版商店图标、原有任务栏图标、系统自动恢复和其他应用的链接不会自动加载插件。未替换系统图标或注册开机自启服务。
+
+## 外观与壁纸
+
+- 玻璃提供清透、柔雾、深海预设，可调不透明度、背景模糊、高光、输入框边缘折射、圆角和饱和度。可分别关闭追光视差和点击波纹。点阵支持六种运动、三种形状、速度、密度、颜色、辉光和减少动态效果。生成状态依赖原窗口的停止按钮等界面标记。
+- “壁纸”可上传本地图片（JPG、PNG、WebP、AVIF，最多 20 MB）。也可启动 Wallpaper Engine，再点“跟随当前”。通过 [getWallpaper](https://help.wallpaperengine.io/en/functionality/cli.html) 获取主屏项目，仅解析该项目。图片直接显示、可解码的 MP4/WebM 静音循环，场景与网页项目使用预览图，媒体上限 100 MB。另有 [DSH 兼容接口](https://github.com/marlonLau/dsh-wallpaper-engine) 选图，需本机已提供 26384 接口。不会遍历 Steam 库。
+
+## CLI 管理
+
+- `neo-skin.cmd install` 使用包内的 bin/DesktopHost.cs 在本机生成小型无控制台入口，写入桌面和开始菜单快捷方式。入口调用同一个 npm 包中的 bin/neo-skin.js，随后由 CLI 启动官方 ChatGPT.exe。正常点击快捷方式无需 PowerShell。
+- `neo-skin.cmd doctor` 检查客户端、资源和启动入口。若未找到商店应用，先打开官方 ChatGPT，运行安装命令重新记录路径，再从托盘退出并改用新入口。
+- `neo-skin.cmd status` 查看上次连接。排障时可运行 `neo-skin.cmd start` 查看终端日志。兼容旧命令 on 和 off。
+- 卸载时先从托盘退出，再依次执行 `neo-skin.cmd uninstall` 和 `npm.cmd uninstall -g neo-skin`。前者只移除本插件创建的快捷方式和无终端入口，保留 %LOCALAPPDATA%\NEO-SKIN 内的设置、上传图片和桌面配置。
+- [源文件 ZIP](downloads/NEO-SKIN-Desktop-2.1.0.zip) 可解压到固定位置，使用 `node bin/neo-skin.js install`。此方式需保留解压目录。
 
 ## 已有 Codex Dream Skin
 
@@ -39,6 +44,6 @@ install 创建本机入口 `%LOCALAPPDATA%\NEO-SKIN\ChatGPT + Codex.cmd`，不�
 
 桌面版依赖客户端允许调试管道和匹配的界面结构。若当前版本不支持，启动器会报告失败。此时可使用上面的 Dream Skin 主题，或在支持导入主题的深色外观设置里粘贴 Codex-theme.txt 中的配色。单独导入配色不含自定义背景与动效。
 
-已检查 Windows 商店版主程序定位、模拟双工作区切换、原输入框保留、开关、刷新重挂载，以及 Dream Skin v1.5.5 与主分支的主题校验器。官方客户端及真实 Wallpaper Engine 项目的端到端加载情况仍需实机确认。运行 `npm test` 做本地检查。
+已检查 Windows 商店版主程序定位、CLI 快捷方式安装与移除、模拟双工作区切换、原输入框保留、开关持久化、刷新重挂载，以及 Dream Skin v1.5.5 与主分支的主题校验器。官方客户端及真实 Wallpaper Engine 项目的端到端加载情况仍需实机确认。运行 `npm test` 做本地检查。
 
 设计参考 [Glisse](https://github.com/0kzh/glisse) 和 [Dot Motion Builder](https://github.com/LerSent001/dot-motion-builder)。内置雪山湖景为生成图。非官方项目，与 OpenAI、Wallpaper Engine 和上述项目无隶属关系。

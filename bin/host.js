@@ -27,13 +27,20 @@ export function settings(home,wall=provider()){
       await saving.catch(()=>{});
       try{return JSON.parse(await readFile(f,'utf8'))}catch{return null}
     }
-    if(action!=='set')throw Error('未知操作');
+    if(action!=='set'&&!(k==='prefs'&&['save','toggle'].includes(action)))throw Error('未知操作');
+    if(action==='toggle'&&typeof v?.enabled!=='boolean')throw Error('开关状态不正确');
     if(k==='photo'&&v!==null&&!(typeof v==='string'&&v.startsWith('data:image/webp;base64,')))throw Error('图片格式不正确');
     if(k==='prefs'&&(!v||Array.isArray(v)||typeof v!=='object'))throw Error('设置格式不正确');
-    const data=JSON.stringify(v);
+    let data=JSON.stringify(v);
     if(data.length>(k==='photo'?6500000:8192))throw Error('设置内容过大');
     saving=saving.catch(()=>{}).then(async()=>{
       await mkdir(home,{recursive:true});
+      // A pending slider change in another window must never undo a switch.
+      if(action==='save'||action==='toggle'){
+        const old=JSON.parse(await readFile(f,'utf8').catch(e=>{if(e.code==='ENOENT')return 'null';throw e}));
+        if(action==='save')data=JSON.stringify({...v,enabled:old?.enabled??true});
+        if(action==='toggle'&&old&&Object.keys(v).length===1)data=JSON.stringify({...old,enabled:v.enabled});
+      }
       const tmp=f+'.'+randomUUID()+'.tmp';
       await writeFile(tmp,data,{mode:0o600,flag:'wx'});
       await rename(tmp,f);
@@ -79,7 +86,13 @@ export function manager(client,home){
       if(contexts.get(msg.sessionId)!==target)return;
       return target.evaluate('globalThis.neoAnswer('+id+','+JSON.stringify(r)+')').catch(()=>{});
     };
-    call(action,k,v).then(data=>reply({data}),e=>reply({error:e.code?'本机文件不可用':e.message}));
+    call(action,k,v).then(data=>{
+      if(action==='toggle'&&k==='prefs'&&typeof v.enabled==='boolean'){
+        for(const ctx of contexts.values())if(ctx!==target)
+          ctx.evaluate('globalThis.neoSwitch?.('+v.enabled+')').catch(()=>{});
+      }
+      return reply({data});
+    },e=>reply({error:e.code?'本机文件不可用':e.message}));
   };
   async function ensure(t){
     const tid=t.targetId;
@@ -131,6 +144,7 @@ export function manager(client,home){
     if(lastRequest===null)lastRequest=change;
     if(count&&change&&change!==lastRequest){
       try{const {enabled}=JSON.parse(change);if(typeof enabled==='boolean'){
+        await call('toggle','prefs',{enabled});
         await Promise.all([...contexts.values()].map(c=>c.evaluate('globalThis.neoSwitch('+enabled+')')));
         lastRequest=change;
       }}catch{}
