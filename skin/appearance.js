@@ -7,6 +7,7 @@ const defaults={enabled:true,preset:0,opacity:46,blur:18,round:26,shine:23,lens:
 const get=k=>request('get',k);
 const put=(k,v)=>request('set',k,v);
 let cfg={...defaults,...await get('prefs')},saveTimer;
+const savedPhoto=cfg.source==='photo'?await get('photo').catch(()=>null):null;
 const save=(immediate=false)=>{
  clearTimeout(saveTimer);
  const persist=()=>request(immediate?'toggle':'save','prefs',cfg).then(()=>$('#saveError').hidden=true,()=>$('#saveError').hidden=false);
@@ -53,6 +54,8 @@ footer{border-top:1px solid #eaf8ff26;margin-top:16px;padding-top:12px;color:#e0
 <section id="glass">
 <h3>玻璃预设</h3><div class="choices"><button data-preset="0"><span class="sample"></span>清透</button><button data-preset="1"><span class="sample"></span>柔雾</button><button data-preset="2"><span class="sample"></span>深海</button></div>
 <div id="finish"></div><hr><div id="effects"></div>
+<hr><div class="row"><b>原生启动配色</b><button id="sync" title="同步或恢复桌面应用的深色外观">同步配色</button></div>
+<div class="status" id="syncStatus" role="status">可选。让普通窗口也使用雪山湖畔配色，减少启动时的色差。更改在下次启动生效。</div>
 </section>
 <section id="motion" hidden><canvas width="192" height="192" id="dots"></canvas>
 <label class="pair">运动方式<select data-key="pattern"><option value="wave">波浪</option><option value="bloom">绽放</option><option value="radar">雷达</option><option value="breath">呼吸</option><option value="pulse">心跳</option><option value="vortex">漩涡</option></select></label>
@@ -87,7 +90,8 @@ function mount(url,video=false){
  media=next;mediaBox.replaceChildren(next);
  $('#thumb').hidden=video;$('#thumb').src=video?base:url;
 }
-mount(base);all('.sample').forEach(el=>el.style.backgroundImage='url("'+base+'")');
+mount(savedPhoto?.startsWith('data:image/webp;base64,')?savedPhoto:base);
+let samplesReady=false;
 const sliders=(box,rows)=>{for(const [key,name,min,max,unit,step=1] of rows){
  const el=document.createElement('label');el.className='slider';
  el.innerHTML='<div class="row"><span>'+name+'</span><output></output></div><input type="range" aria-label="'+name+'" min="'+min+'" max="'+max+'" step="'+step+'" data-key="'+key+'" data-unit="'+unit+'">';
@@ -180,6 +184,10 @@ function show(tab){
  $('#panel').hidden=!tab;$('#quick').hidden=!!tab;
 
  if(!tab){draw(performance.now());return}
+ if(tab==='glass'&&!samplesReady){
+  samplesReady=true;
+  all('.sample').forEach(el=>el.style.backgroundImage='url("'+base+'")');
+ }
  all('[data-tab]').forEach(b=>{const on=b.dataset.tab===tab;b.classList.toggle('on',on);$('#'+b.dataset.tab).hidden=!on});
  if(moving())$('#panel').animate([{opacity:0,transform:'scale(.95) translateY(-5px)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.2,.95,.27,1.12)'});
  draw(performance.now());
@@ -193,6 +201,33 @@ function setEnabled(enabled,local=false){
  if(local)save(true);
 }
 globalThis.neoSwitch=enabled=>setEnabled(enabled);
+globalThis.neoRepair=()=>{
+ if(!document.body)return false;
+ let changed=false;
+ for(const node of [bg,host,filterRoot])if(!node.isConnected){document.body.append(node);changed=true}
+ if(!document.adoptedStyleSheets.includes(sheet)){
+  document.adoptedStyleSheets=[...document.adoptedStyleSheets,sheet];changed=true;
+ }
+ if(changed||doc.classList.contains('neo-on')!==!!cfg.enabled){
+  observer.disconnect();
+  if(cfg.enabled)observe();
+  adapt();apply();
+ }
+ return true;
+};
+// A live renderer can belong to a background tab or a window in the tray.
+// Only check our own controls, never the text of the underlying application.
+globalThis.neoVisibility=()=>{
+ if(document.visibilityState!=='visible'||!innerWidth||!innerHeight)return 'hidden';
+ const control=$('#panel').hidden?$('#quickSwitch'):$('#close');
+ if(!control?.isConnected||!control.checkVisibility({opacityProperty:true,visibilityProperty:true}))return 'blocked';
+ const rect=control.getBoundingClientRect();
+ const hit=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+ if(!rect.width||!rect.height||hit!==host)return 'blocked';
+ if(!cfg.enabled)return 'off';
+ if(!globalThis.neoHealth())return 'incomplete';
+ return document.hasFocus()?'focused':'background';
+};
 globalThis.neoHealth=()=>{
  if(!host.isConnected||!bg.isConnected||!panel.querySelector('#panel'))return false;
  if(!cfg.enabled)return bg.hidden;
@@ -202,6 +237,22 @@ globalThis.neoHealth=()=>{
 const toggle=()=>show($('#panel').hidden?'glass':null);
 
 $('#close').onclick=()=>show(null);$('#launch').onclick=toggle;
+const syncButton=$('#sync');
+async function syncTheme(action){
+ syncButton.disabled=true;
+ try{
+  const {active,message}=await request('native',action);
+  syncButton.dataset.active=String(active);
+  syncButton.textContent=active?'恢复原配色':'同步配色';
+  if(message)$('#syncStatus').textContent=message;
+ }catch(e){
+  if(action!=='status')await syncTheme('status');
+  $('#syncStatus').textContent=e.message
+ }
+ finally{syncButton.disabled=false}
+}
+syncButton.onclick=e=>{if(e.isTrusted)syncTheme(syncButton.dataset.active==='true'?'restore':'apply')};
+syncTheme('status');
 all('[data-tab]').forEach(b=>b.onclick=()=>show(b.dataset.tab));
 window.addEventListener('keydown',e=>{
  if(e.altKey&&e.shiftKey&&e.code==='KeyG'){e.preventDefault();toggle()}
@@ -336,7 +387,10 @@ function adapt(){
  syncBusy();
 }
 
-const observer=new MutationObserver(()=>{if(!pending){pending=true;setTimeout(adapt,180)}});
+const observer=new MutationObserver(()=>{
+ if(!bg.isConnected||!host.isConnected||!filterRoot.isConnected)globalThis.neoRepair?.();
+ if(!pending){pending=true;setTimeout(adapt,100)}
+});
 function observe(){observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-app-shell-active-page','data-is-streaming','data-turn-finishing','aria-label','data-testid','hidden','inert']})}
 let last;
 window.addEventListener('pointermove',e=>{
@@ -359,7 +413,6 @@ window.addEventListener('pointerdown',e=>{
 status('图片只存于本机。跟随当前会连接已运行的 Wallpaper Engine。');
 if(cfg.enabled)observe();
 adapt();apply();
-if(cfg.source==='photo'){const photo=await get('photo');if(photo?.startsWith('data:image/webp;base64,'))mount(photo)}
 function resumeWallpaper(){
  if(cfg.source==='follow')follow();
  if(cfg.source==='api'&&lastId!==cfg.chosen)void(async()=>{

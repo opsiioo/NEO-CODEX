@@ -1,6 +1,12 @@
-# NEO-SKIN 2.1 · Windows 桌面 CLI 皮肤插件
+# NEO-SKIN 2.2.0 · Windows 桌面 CLI 皮肤插件
 
 用 npm 安装，之后从 **ChatGPT · NEO-SKIN** 打开官方 ChatGPT / Codex 合并版。右侧点阵下方的开关控制皮肤，退出后记住上一次选择。日常使用无需打开终端。
+
+## 2.2.0 的变化
+
+- 启动和刷新时先显示深色背景与基础玻璃样式。窗口就绪后接入完整效果，使用上传图片时跳过默认雪山图。若客户端不接受预渲染，自动切换到页面就绪后加载。首次打开应用时仍需等客户端建立连接，不保证首帧显示完整皮肤。
+- 监听新窗口、页面导航和加载事件，保留定时复查。界面重建时复用已有的开关、壁纸和滤镜。用 `neo-skin.cmd status` 查看提前渲染和兼容模式的窗口数量。
+- **原生启动配色默认关闭。** 在「玻璃质感」底部点击「同步配色」可让普通窗口也采用雪山湖畔深色配色。插件只备份个人外观模式和深色主题两个字段，保留原字体。点击「恢复原配色」可以撤销同步，保留后来手动修改过的字段。下次启动客户端后生效。同步配色和完整皮肤开关相互独立。
 
 ## 安装一次
 
@@ -11,13 +17,19 @@ npm.cmd install -g git+https://github.com/opsiioo/NEO-SKIN.git
 neo-skin.cmd install
 ```
 
-也可下载 [CLI 安装包](downloads/neo-skin-2.1.0.tgz)，在下载目录运行 `npm.cmd install -g .\neo-skin-2.1.0.tgz`，再执行 `neo-skin.cmd install`。PowerShell 5.1 使用 .cmd 入口，无需改变系统执行策略。更新时重复安装命令。
+也可下载 [CLI 安装包](downloads/neo-skin-2.2.0.tgz)，在下载目录运行 `npm.cmd install -g .\neo-skin-2.2.0.tgz`，再执行 `neo-skin.cmd install`。PowerShell 5.1 使用 .cmd 入口，无需改变系统执行策略。更新时重复安装命令。
 
 1. 在桌面或开始菜单打开 **ChatGPT · NEO-SKIN**。可把这个快捷方式固定到任务栏。首次使用独立配置时可能需要在官方窗口登录。
 2. 直接点主界面右侧的小开关。关闭后恢复原外观，保留点阵和开关。重新启用无需重启。已经打开的插件窗口同步开关状态。
 3. 点上方点阵或按 **Alt + Shift + G** 调整外观。按 Esc 收起。ChatGPT 与 Codex 工作区共用设置。
 
 **启动范围**　这是通过 CLI 部署的第三方外观插件。它需要在官方客户端启动时建立私有管道，无法附加到已启动的普通实例。原版商店图标、原有任务栏图标、系统自动恢复和其他应用的链接不会自动加载插件。未替换系统图标或注册开机自启服务。
+
+## 找不到皮肤窗口时
+
+1. 保存草稿。再次打开 **ChatGPT · NEO-SKIN** 时，如果原插件连接仍在，入口会请求客户端打开同一配置的窗口，并保留原连接。普通 ChatGPT 图标可能会打开另一套配置。
+2. 按 **Alt + Shift + G** 查看面板。用 `neo-skin.cmd status` 区分控件被遮挡、无焦点、页面隐藏和皮肤关闭。检测只反映页面状态，无法判断其他桌面窗口是否覆盖了它。
+3. 从 2.1.0 升级时，已打开的旧进程不能报告可见性。如果找不到对应窗口，保存工作并从系统托盘退出旧实例，再打开 **ChatGPT · NEO-SKIN**。无需删除用户配置或重新安装。
 
 ## 外观与壁纸
 
@@ -29,8 +41,9 @@ neo-skin.cmd install
 - `neo-skin.cmd install` 使用包内的 bin/DesktopHost.cs 在本机生成小型无控制台入口，写入桌面和开始菜单快捷方式。入口调用同一个 npm 包中的 bin/neo-skin.js，随后由 CLI 启动官方 ChatGPT.exe。正常点击快捷方式无需 PowerShell。
 - `neo-skin.cmd doctor` 检查客户端、资源和启动入口。若未找到商店应用，先打开官方 ChatGPT，运行安装命令重新记录路径，再从托盘退出并改用新入口。
 - `neo-skin.cmd status` 查看上次连接。排障时可运行 `neo-skin.cmd start` 查看终端日志。兼容旧命令 on 和 off。
-- 卸载时先从托盘退出，再依次执行 `neo-skin.cmd uninstall` 和 `npm.cmd uninstall -g neo-skin`。前者只移除本插件创建的快捷方式和无终端入口，保留 %LOCALAPPDATA%\NEO-SKIN 内的设置、上传图片和桌面配置。
-- [源文件 ZIP](downloads/NEO-SKIN-Desktop-2.1.0.zip) 可解压到固定位置，使用 `node bin/neo-skin.js install`。此方式需保留解压目录。
+- `neo-skin.cmd sync status` 查看是否存在原生配色备份。`neo-skin.cmd sync apply` 同步配色，`neo-skin.cmd sync restore` 恢复。通过官方程序自带的 codex.exe 配置接口写入，版本冲突时停止。备份位于 %LOCALAPPDATA%\NEO-SKIN\native-colors-v1.json。
+- 卸载时如需撤销原生配色，先执行 `neo-skin.cmd sync restore`。从托盘退出后依次执行 `neo-skin.cmd uninstall` 和 `npm.cmd uninstall -g neo-skin`。保留 %LOCALAPPDATA%\NEO-SKIN 内的设置、上传图片和桌面配置。
+- [源文件 ZIP](downloads/NEO-SKIN-Desktop-2.2.0.zip) 可解压到固定位置，使用 `node bin/neo-skin.js install`。此方式需保留解压目录。
 
 ## 已有 Codex Dream Skin
 

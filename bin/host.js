@@ -57,26 +57,91 @@ export async function appearance(){
   const css=await asset('glass.css'),skin=await asset('appearance.js');
   init='(async()=>{let counter=0;const map=new Map();'+
     'globalThis.neoAnswer=(id,reply)=>{map.get(id)?.(reply);map.delete(id)};'+
-    'const request=(...args)=>new Promise((ok,no)=>{const id=++counter;const timer=setTimeout(()=>{map.delete(id);no(Error("桌面连接超时"))},12000);'+
+    'const request=(...args)=>new Promise((ok,no)=>{const id=++counter;const timer=setTimeout(()=>{map.delete(id);no(Error("桌面连接超时"))},args[0]==="native"?25000:12000);'+
     'map.set(id,r=>{clearTimeout(timer);if(r.error)no(Error(r.error));else ok(r.data)});neoHost(JSON.stringify([id,...args]))});'+
     'const neoImage='+JSON.stringify('data:image/png;base64,'+png.toString('base64'))+';'+
     'const sheet=new CSSStyleSheet();sheet.replaceSync('+JSON.stringify(css)+');'+
     'document.adoptedStyleSheets=[...document.adoptedStyleSheets,sheet];await '+skin+
+    'globalThis.neoClearPreview?.();'+
     'const ok=typeof globalThis.neoHealth==="function" && globalThis.neoHealth();'+
     'globalThis.neoMounted=typeof globalThis.neoHealth==="function";return ok})()';
   return init;
 }
 
 const ready='Boolean(document.body && document.querySelector("[data-app-shell-frame],[data-app-shell-main-surface],[data-chatgpt-composer],[data-codex-composer-root],main.main-surface,aside.app-shell-left-panel"))';
-export function manager(client,home){
+// A short-lived colour pass only. No image, preference payload or host binding
+// is installed by the document-start script. Verify the frame again before mounting.
+const previewWorld='neo-skin-desktop-v2';
+export function previewSource(){
+  return `(()=>{
+    if(window!==top||!(${allowed.toString()})(location.href)||globalThis.neoMounted||globalThis.neoPreviewAttempted)return;
+    globalThis.neoPreviewAttempted=true;
+    const tint=new CSSStyleSheet();
+    tint.replaceSync('html,body{background-color:#162738!important;color-scheme:dark}'+
+      ':is([data-app-shell-frame],[data-app-shell-main-surface]){background-color:#162738!important;color:#edf6ff!important}'+
+      ':is(aside.app-shell-left-panel,[data-app-shell-main-titlebar],[data-chatgpt-composer],[data-codex-composer-root]){background-color:#12283db3!important;color:#edf6ff!important;backdrop-filter:blur(16px) saturate(135%)!important}');
+    document.adoptedStyleSheets=[...document.adoptedStyleSheets,tint];
+    const timer=setTimeout(()=>globalThis.neoClearPreview?.(),4000);
+    globalThis.neoClearPreview=()=>{
+      clearTimeout(timer);
+      document.removeEventListener('neo-preview-finished',globalThis.neoClearPreview);
+      document.adoptedStyleSheets=document.adoptedStyleSheets.filter(s=>s!==tint);
+      delete globalThis.neoClearPreview;
+    };
+    document.addEventListener('neo-preview-finished',globalThis.neoClearPreview,{once:true});
+  })()`;
+}
+export function manager(client,home,{nativeTheme}={}){
   const call=settings(home),contexts=new Map(),sessions=new Map();
+  const scripts=new Map(),fallback=new Set();
+  let nextWake,dirty=false,preloadDirty=false;
+  const notify=()=>{dirty=true;nextWake?.()};
+  const waitForChange=ms=>new Promise(resolve=>{
+    const finish=()=>{clearTimeout(timer);dirty=false;nextWake=null;resolve()};
+    const timer=setTimeout(finish,ms);
+    nextWake=finish;
+    if(dirty)finish();
+  });
+  async function preload(session,enabled){
+    if(fallback.has(session))return;
+    const old=scripts.get(session);
+    if(!!old===enabled)return;
+    try{
+      if(old){
+        await client.send('Page.removeScriptToEvaluateOnNewDocument',{identifier:old},session);
+        scripts.delete(session);
+      }else{
+        const {identifier}=await client.send('Page.addScriptToEvaluateOnNewDocument',
+          {worldName:previewWorld,source:previewSource()},session);
+        scripts.set(session,identifier);
+      }
+    }catch{
+      if(old)throw Error('无法撤销预渲染，需要重建窗口连接。');
+      fallback.add(session);
+    }
+  }
+  async function syncPreload(){
+    if(!preloadDirty)return;
+    preloadDirty=false;
+    const prefs=await call('get','prefs');
+    for(const [tid,sid] of sessions){
+      try{await preload(sid,prefs?.enabled!==false)}
+      catch{await detach(tid,sid)}
+    }
+  }
   let lastRequest=null;
   client.onEvent=msg=>{
+    if(['Target.targetCreated','Target.targetInfoChanged'].includes(msg.method)){
+      if(msg.params.targetInfo?.type==='page'&&allowed(msg.params.targetInfo.url))notify();
+      return;
+    }
+    if(msg.method==='Target.targetDestroyed'&&sessions.has(msg.params.targetId))notify();
+    if(['Page.frameNavigated','Page.domContentEventFired','Page.loadEventFired','Runtime.executionContextsCleared'].includes(msg.method))notify();
     const target=contexts.get(msg.sessionId);
     if(!target)return;
     const {method,params}=msg;
     if(method==='Runtime.executionContextsCleared'||(method==='Runtime.executionContextDestroyed'&&params.executionContextId===target.id)){
-      contexts.delete(msg.sessionId);return;
+      contexts.delete(msg.sessionId);notify();return;
     }
     if(method!=='Runtime.bindingCalled'||params.name!=='neoHost'||params.executionContextId!==target.id)return;
     let args;try{args=JSON.parse(params.payload)}catch{return}
@@ -86,14 +151,21 @@ export function manager(client,home){
       if(contexts.get(msg.sessionId)!==target)return;
       return target.evaluate('globalThis.neoAnswer('+id+','+JSON.stringify(r)+')').catch(()=>{});
     };
-    call(action,k,v).then(data=>{
+    const result=action==='native'&&nativeTheme?nativeTheme(k):call(action,k,v);
+    result.then(data=>{
       if(action==='toggle'&&k==='prefs'&&typeof v.enabled==='boolean'){
+        preloadDirty=true;notify();
         for(const ctx of contexts.values())if(ctx!==target)
           ctx.evaluate('globalThis.neoSwitch?.('+v.enabled+')').catch(()=>{});
       }
       return reply({data});
     },e=>reply({error:e.code?'本机文件不可用':e.message}));
   };
+  let discovery=false;
+  async function detach(tid,sid){
+    sessions.delete(tid);contexts.delete(sid);scripts.delete(sid);fallback.delete(sid);
+    if(sid)await client.send('Target.detachFromTarget',{sessionId:sid}).catch(()=>{});
+  }
   async function ensure(t){
     const tid=t.targetId;
     let session=sessions.get(tid);
@@ -101,42 +173,53 @@ export function manager(client,home){
       session=(await client.send('Target.attachToTarget',{targetId:tid,flatten:true})).sessionId;
       sessions.set(tid,session);
       await client.send('Runtime.enable',{},session);
+      await client.send('Page.enable',{},session).catch(()=>{});
+      await preload(session,(await call('get','prefs'))?.enabled!==false);
     }
     const cmd=(method,params={})=>client.send(method,params,session);
     const previous=contexts.get(session);
     if(previous){
-      if(await previous.evaluate('!!globalThis.neoMounted && !!document.getElementById("neo-tools")'))return !!await previous.evaluate('globalThis.neoHealth()');
+      if(await previous.evaluate('!!globalThis.neoMounted && globalThis.neoRepair?.()'))return true;
       contexts.delete(session);
     }
     const {frameTree:{frame}}=await cmd('Page.getFrameTree');
     if(!allowed(frame.url))return false;
-    const {executionContextId:id}=await cmd('Page.createIsolatedWorld',{frameId:frame.id,worldName:'neo-skin-desktop-v2'});
+    const {executionContextId:id}=await cmd('Page.createIsolatedWorld',{frameId:frame.id,worldName:previewWorld});
     const evaluate=async expression=>{
       const result=await cmd('Runtime.evaluate',{expression,contextId:id,returnByValue:true,awaitPromise:true});
       if(result.exceptionDetails)throw Error('主窗口未接受外观样式。');
       return result.result.value;
     };
+    if(scripts.has(session))await evaluate(previewSource()).catch(()=>{});
     if(!await evaluate(ready))return false;
-    if(await evaluate('!!globalThis.neoMounted && !!document.getElementById("neo-tools")'))return true;
+    const mounted=await evaluate('!!globalThis.neoMounted && globalThis.neoRepair?.()');
     await cmd('Runtime.addBinding',{name:'neoHost',executionContextId:id});
     contexts.set(session,{id,evaluate});
-    return !!await evaluate(await appearance());
+    if(!mounted)await evaluate(await appearance());
+    await evaluate("document.dispatchEvent(new Event('neo-preview-finished'))");
+    return !!await evaluate('!!globalThis.neoMounted && !!document.getElementById("neo-tools")');
   }
-  return async function scan(){
+  async function scan(){
+    if(!discovery){
+      discovery=true;
+      await client.send('Target.setDiscoverTargets',{discover:true,filter:[{type:'page'}]}).catch(()=>{});
+    }
     const {targetInfos}=await client.send('Target.getTargets');
     const targets=targetInfos.filter(t=>t.type==='page'&&allowed(t.url));
     const live=new Set(targets.map(t=>t.targetId));
-    for(const [tid,sid] of sessions)if(!live.has(tid)){
-      sessions.delete(tid);contexts.delete(sid);
-      await client.send('Target.detachFromTarget',{sessionId:sid}).catch(()=>{});
-    }
+    for(const [tid,sid] of sessions)if(!live.has(tid))await detach(tid,sid);
     let count=0,failed=false;
+    const visibility={focused:0,background:0,hidden:0,off:0,blocked:0,incomplete:0};
     for(const t of targets){
-      try{if(await ensure(t))count++}
+      try{
+        if(!await ensure(t))continue;
+        const ctx=contexts.get(sessions.get(t.targetId));
+        const state=await ctx.evaluate('globalThis.neoVisibility?.()');
+        visibility[Object.hasOwn(visibility,state)?state:'incomplete']++;
+        count++;
+      }
       catch{
-        const sessionId=sessions.get(t.targetId);
-        contexts.delete(sessionId);sessions.delete(t.targetId);
-        if(sessionId)await client.send('Target.detachFromTarget',{sessionId}).catch(()=>{});
+        await detach(t.targetId,sessions.get(t.targetId));
         failed=true;
       }
     }
@@ -145,11 +228,14 @@ export function manager(client,home){
     if(count&&change&&change!==lastRequest){
       try{const {enabled}=JSON.parse(change);if(typeof enabled==='boolean'){
         await call('toggle','prefs',{enabled});
+        preloadDirty=true;
         await Promise.all([...contexts.values()].map(c=>c.evaluate('globalThis.neoSwitch('+enabled+')')));
         lastRequest=change;
       }}catch{}
     }
-    return {count,failed,candidates:targets.length};
-  };
+    await syncPreload();
+    return {count,failed,candidates:targets.length,visibility,early:scripts.size,fallback:fallback.size};
+  }
+  return Object.assign(scan,{waitForChange});
 }
 

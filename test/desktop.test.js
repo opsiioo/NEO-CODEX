@@ -47,7 +47,7 @@ test('wallpaper data follows the reported media only, video chunks are bounded',
  await writeFile(json,JSON.stringify({file:'../wrong.png'}));await assert.rejects(p.current());
 });
 test('no attachment for browser targets, even if named ChatGPT',async t=>{
- const p={send:async method=>{assert.equal(method,'Target.getTargets');return {targetInfos:[{type:'page',title:'ChatGPT',url:'https://chatgpt.com/'}]}}};
+ const p={send:async method=>{if(method==='Target.setDiscoverTargets')return {};assert.equal(method,'Target.getTargets');return {targetInfos:[{type:'page',title:'ChatGPT',url:'https://chatgpt.com/'}]}}};
  assert.equal((await manager(p,await temp(t))()).count,0);
 });
 test('Dream Skin archive input is the three-file simplified format',async()=>{

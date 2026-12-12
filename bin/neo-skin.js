@@ -9,6 +9,8 @@ import {once} from 'node:events';
 import {setTimeout as wait} from 'node:timers/promises';
 import {pipe} from './pipe.js';
 import {manager,appearance} from './host.js';
+import {themeSync} from './theme-sync.js';
+import {describe,liveOwner,readStatus,fresh,reopen} from './session.js';
 
 const home=process.env.NEO_SKIN_HOME||path.join(process.env.LOCALAPPDATA,'NEO-SKIN');
 const native=process.env.NEO_DESKTOP_HOST===nativeHost(home);
@@ -17,15 +19,19 @@ const ps=async (code,env={})=>(await promisify(execFile)(shell,['-NoProfile','-N
 const command=process.argv[2]||'start';
 const ui=process.argv.includes('--ui');
 const findApp=()=>findClient(home,native?async()=>process.env.NEO_STORE_PATHS||'':ps);
-async function record(state,windows=0){
+async function record(state,windows=0,visibility,early,fallback){
   await mkdir(home,{recursive:true});
-  await writeFile(path.join(home,'desktop-status.json'),JSON.stringify({state,windows,pid:process.pid,time:new Date().toISOString()}));
+  await writeFile(path.join(home,'desktop-status.json'),JSON.stringify({state,windows,visibility,early,fallback,pid:process.pid,time:new Date().toISOString()}));
 }
 async function showStatus(){
-  const state=JSON.parse(await readFile(path.join(home,'desktop-status.json'),'utf8').catch(()=>'null'));
+  const state=await readStatus(home);
   if(!state)return console.log('尚未通过桌面皮肤入口启动。');
-  const active=Date.now()-Date.parse(state.time)<15000;
-  console.log('上次检测',state.time,state.state,active&&state.windows?'当前已加载窗口 '+state.windows:'当前没有已确认的活动窗口。');
+  if(!fresh(state))return console.log('连接记录已过期。上次检测时间',state.time);
+  if(!state.windows)return console.log(state.state);
+  console.log('连接的皮肤页面',state.windows,describe(state.visibility));
+  if(state.visibility)console.log('页面状态',state.visibility);
+  if(state.early!==undefined)console.log('提前渲染窗口',state.early,'兼容模式窗口',state.fallback);
+  if(!state.visibility?.focused)console.log('再次打开 ChatGPT · NEO-SKIN 可请求唤回已有窗口。');
 }
 async function install(){
   const app=await findApp();await appearance();
@@ -37,6 +43,11 @@ async function launch(){
   const exe=await findApp();
   await appearance();
   if(process.argv.includes('--check')){if(!native)console.log('启动前检查通过：'+exe);return}
+  if(liveOwner(await readStatus(home))){
+    const result=await reopen(exe,home);
+    if(!native)console.log(result==='sent'?'已请求打开现有皮肤窗口。':'等待客户端处理打开请求。');
+    return;
+  }
   if(process.argv.includes('--wait-for-exit')){
     const isOpen=async()=> (await ps("if(Get-Process -Name ChatGPT -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:NEO_EXPECTED_EXE }) { 'open' }; exit 0",{NEO_EXPECTED_EXE:exe}))==='open';
     if(await isOpen()){
@@ -57,7 +68,7 @@ async function launch(){
   child.stderr.on('data',chunk=>{if(chunk.includes('crash server failed to launch'))crashpad=true});
   await once(child,'spawn');
   const initialRecord=record('等待官方主窗口');
-  const client=pipe(child),scan=manager(client,home);
+  const client=pipe(child),scan=manager(client,home,{nativeTheme:themeSync(home,exe)});
   let started=false,finish=false,seen=false,failed=false;
   child.once('exit',()=>{finish=true});
   await initialRecord;
@@ -67,12 +78,13 @@ async function launch(){
       const result=await scan();
       seen ||= result.candidates>0;failed ||= result.failed;
       if(result.count){
-        if(!started&&!native)console.log('NEO-SKIN 已加载到官方桌面窗口。Alt + Shift + G 调整外观。');
+        if(!started&&!native)console.log(describe(result.visibility),'Alt + Shift + G 调整外观。');
         started=true;
-        await record('已加载',result.count);
+        await record(describe(result.visibility),result.count,result.visibility,result.early,result.fallback);
       }else if(started)await record('等待主窗口');
       if(!started&&Date.now()-start>30000)break;
-      await wait(started?3500:650);
+      const warmingUp=Date.now()-start<8000;
+      await scan.waitForChange(result.candidates>result.count?(warmingUp?100:450):started?2500:warmingUp?160:500);
     }
   }catch{if(started&&!finish)throw Error('应用连接中断。请用桌面入口重新启动。')}
   finally{client.close();child.stderr.destroy();if(started)await record('已断开')}
@@ -85,6 +97,11 @@ async function launch(){
 async function main(){
   if(process.platform!=='win32')throw Error('本版仅支持 Windows 桌面客户端。');
   if(command==='install')return install();
+  if(command==='sync'){
+    const mode=process.argv[3]||'status';
+    const result=await themeSync(home,await findApp())(mode);
+    return console.log(result.message||(result.active?'已保存原配色。':'尚未同步原生启动配色。'));
+  }
   if(command==='uninstall'){await uninstallLinks(home);console.log('已移除本插件的快捷方式和启动入口，保留皮肤偏好及登录配置。');return}
   if(command==='status')return showStatus();
   if(command==='off'||command==='on'){
@@ -97,11 +114,11 @@ async function main(){
   }
   if(command==='doctor'){
     const app=await findApp();await appearance();
-    console.log('NEO-SKIN 2.1.0 · Windows 桌面专版\n检测到 '+app+'\n样式资源可读。');console.log(await checkLinks(home));return showStatus();
+    console.log('NEO-SKIN 2.2.0 · Windows 桌面专版\n检测到 '+app+'\n样式资源可读。');console.log(await checkLinks(home));return showStatus();
   }
   if(command==='theme')return console.log((await readFile(new URL('../Codex-theme.txt',import.meta.url),'utf8')).trim());
   if(['start','desktop','chatgpt','codex'].includes(command))return launch();
-  console.log('NEO-SKIN 2.1.0 · Windows 桌面专版\nneo-skin install   安装桌面与开始菜单入口\nneo-skin uninstall 移除入口，保留本机设置\nneo-skin start     打开官方 ChatGPT / Codex 并加载皮肤\nneo-skin doctor    检查安装\nneo-skin status    检查连接\nneo-skin on / off  启用或停用样式\nneo-skin theme     输出深色主题导入码');
+  console.log('NEO-SKIN 2.2.0 · Windows 桌面专版\nneo-skin install   安装桌面与开始菜单入口\nneo-skin uninstall 移除入口，保留本机设置\nneo-skin start     打开或唤回皮肤窗口\nneo-skin doctor    检查安装\nneo-skin status    检查连接和皮肤控件\nneo-skin on / off  启用或停用样式\nneo-skin sync status / apply / restore  查看、同步或恢复原生配色\nneo-skin theme     输出深色主题导入码');
 }
 main().catch(async err=>{
   const message=err.code?'桌面启动失败（'+err.code+'）。请执行 neo-skin doctor 检查。':err.message;
