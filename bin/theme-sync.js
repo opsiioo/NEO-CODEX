@@ -36,7 +36,7 @@ async function withConfig(app,fn){
     throw Error('配色服务未响应，未确认写入结果。');
   }
   try{
-    await call('initialize',{clientInfo:{name:'neo-skin',title:'NEO-SKIN',version:'2.2.0'}});
+    await call('initialize',{clientInfo:{name:'neo-skin',title:'NEO-SKIN',version:'2.3.0'}});
     send({method:'initialized',params:{}});
     return await fn(call);
   }finally{

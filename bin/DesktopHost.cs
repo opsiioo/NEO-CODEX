@@ -36,16 +36,54 @@ class DesktopHost {
         } catch {}
         return String.Join("\n", paths);
     }
+    static string Folder(Environment.SpecialFolder folder, string testRoot) {
+        string dir = testRoot == null ? Environment.GetFolderPath(folder) : Path.Combine(testRoot, folder.ToString());
+        if (String.IsNullOrEmpty(dir)) throw new IOException("无法定位桌面或开始菜单。");
+        return dir;
+    }
+    static bool PointsTo(dynamic shell, string file, string target) {
+        if (!File.Exists(file) || (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) return false;
+        dynamic lnk = shell.CreateShortcut(file);
+        return String.Equals((string)lnk.TargetPath, target, StringComparison.OrdinalIgnoreCase)
+            && String.IsNullOrEmpty((string)lnk.Arguments);
+    }
+    static void InspectLinks(string app, string testRoot) {
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+        foreach (var folder in new [] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.Programs }) {
+            string dir = Folder(folder, testRoot);
+            string original = Path.Combine(dir, "ChatGPT.lnk");
+            string skin = Path.Combine(dir, "ChatGPT · NEO-SKIN.lnk");
+            string state = "absent";
+            if (File.Exists(original)) {
+                state = "other";
+                try {
+                    if (PointsTo(shell, original, app)) state = "official";
+                    else if ((File.GetAttributes(original) & FileAttributes.ReparsePoint) == 0) {
+                        dynamic link = shell.CreateShortcut(original);
+                        if (String.IsNullOrEmpty((string)link.TargetPath) && String.IsNullOrEmpty((string)link.Arguments)) {
+                            // A Store shortcut can point at a shell item rather than an executable.
+                            dynamic explorer = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
+                            dynamic item = explorer.NameSpace(dir).ParseName("ChatGPT.lnk");
+                            if ((string)item.ExtendedProperty("System.AppUserModel.ID") == "OpenAI.Codex_2p2nqsd0c76g0!App")
+                                state = "official";
+                        }
+                    }
+                } catch { state = "other"; }
+            }
+            bool managed = false;
+            try { managed = PointsTo(shell, skin, Self); } catch {}
+            Console.WriteLine("{0}\t{1}\t{2}\t{3}",folder,state,managed ? "yes" : "no",dir);
+        }
+    }
     static void Links(bool remove, string icon, string testRoot) {
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
         var files = new List<string>();
         foreach (var folder in new [] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.Programs }) {
-            string dir = testRoot == null ? Environment.GetFolderPath(folder) : Path.Combine(testRoot, folder.ToString());
-            if (String.IsNullOrEmpty(dir)) throw new IOException("无法定位桌面或开始菜单。");
+            string dir = Folder(folder, testRoot);
             string file = Path.Combine(dir, "ChatGPT · NEO-SKIN.lnk");
+            if (Directory.Exists(file)) throw new IOException("目标位置已存在同名文件夹。\n" + file);
             if (File.Exists(file)) {
-                dynamic old = shell.CreateShortcut(file);
-                if (!String.Equals(old.TargetPath, Self, StringComparison.OrdinalIgnoreCase)) {
+                if (!PointsTo(shell, file, Self)) {
                     if (remove) continue;
                     throw new IOException("已有同名快捷方式，请先重命名它。\n" + file);
                 }
@@ -93,6 +131,10 @@ class DesktopHost {
             Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) {AutoFlush=true});
             Console.SetError(new StreamWriter(Console.OpenStandardError(), new UTF8Encoding(false)) {AutoFlush=true});
             if (args[0] == "--check") return Start(true);
+            if (args[0] == "--inspect") {
+                InspectLinks(args[1], args.Length == 3 ? args[2] : null);
+                return 0;
+            }
             if (args[0] == "--links" || args[0] == "--unlink") {
                 Links(args[0] == "--unlink", args[1], args.Length == 3 ? args[2] : null);
                 return 0;

@@ -10,6 +10,7 @@ import {setTimeout as wait} from 'node:timers/promises';
 import {pipe} from './pipe.js';
 import {manager,appearance} from './host.js';
 import {themeSync} from './theme-sync.js';
+import {manageLinks,restoreLinks} from './shortcuts.js';
 import {describe,liveOwner,readStatus,fresh,reopen} from './session.js';
 
 const home=process.env.NEO_SKIN_HOME||path.join(process.env.LOCALAPPDATA,'NEO-SKIN');
@@ -36,8 +37,9 @@ async function showStatus(){
 async function install(){
   const app=await findApp();await appearance();
   await mkdir(home,{recursive:true});
-  const links=await installLinks(home,app);
-  console.log('已安装 NEO-SKIN CLI 入口\n'+links+'\n请先从托盘完全退出 ChatGPT，再点击 ChatGPT · NEO-SKIN。主界面右侧的开关会记住你的选择。');
+  await installLinks(home,app);
+  await manageLinks(home,app,'setup');
+  console.log('请先从托盘完全退出 ChatGPT，再点击 ChatGPT · NEO-SKIN。主界面右侧的开关会记住你的选择。');
 }
 async function launch(){
   const exe=await findApp();
@@ -97,12 +99,21 @@ async function launch(){
 async function main(){
   if(process.platform!=='win32')throw Error('本版仅支持 Windows 桌面客户端。');
   if(command==='install')return install();
+  if(command==='shortcuts'){
+    const action=process.argv[3]||'status';
+    if(action==='restore')return console.log('已检查并恢复原快捷方式 '+await restoreLinks(home)+' 个。');
+    return manageLinks(home,await findApp(),action);
+  }
   if(command==='sync'){
     const mode=process.argv[3]||'status';
     const result=await themeSync(home,await findApp())(mode);
     return console.log(result.message||(result.active?'已保存原配色。':'尚未同步原生启动配色。'));
   }
-  if(command==='uninstall'){await uninstallLinks(home);console.log('已移除本插件的快捷方式和启动入口，保留皮肤偏好及登录配置。');return}
+  if(command==='uninstall'){
+    const restored=await restoreLinks(home);
+    await uninstallLinks(home);
+    console.log('已恢复 '+restored+' 个原快捷方式并移除皮肤入口，保留皮肤偏好及登录配置。');return;
+  }
   if(command==='status')return showStatus();
   if(command==='off'||command==='on'){
     await mkdir(home,{recursive:true});
@@ -114,11 +125,11 @@ async function main(){
   }
   if(command==='doctor'){
     const app=await findApp();await appearance();
-    console.log('NEO-SKIN 2.2.0 · Windows 桌面专版\n检测到 '+app+'\n样式资源可读。');console.log(await checkLinks(home));return showStatus();
+    console.log('NEO-SKIN 2.3.0 · Windows 桌面专版\n检测到 '+app+'\n样式资源可读。');console.log(await checkLinks(home));return showStatus();
   }
   if(command==='theme')return console.log((await readFile(new URL('../Codex-theme.txt',import.meta.url),'utf8')).trim());
   if(['start','desktop','chatgpt','codex'].includes(command))return launch();
-  console.log('NEO-SKIN 2.2.0 · Windows 桌面专版\nneo-skin install   安装桌面与开始菜单入口\nneo-skin uninstall 移除入口，保留本机设置\nneo-skin start     打开或唤回皮肤窗口\nneo-skin doctor    检查安装\nneo-skin status    检查连接和皮肤控件\nneo-skin on / off  启用或停用样式\nneo-skin sync status / apply / restore  查看、同步或恢复原生配色\nneo-skin theme     输出深色主题导入码');
+  console.log('NEO-SKIN 2.3.0 · Windows 桌面专版\nneo-skin install   安装入口并选择是否迁移原快捷方式\nneo-skin shortcuts status / setup / locate / restore  检查、迁移、定位或恢复快捷方式\nneo-skin uninstall 恢复原快捷方式并移除皮肤入口\nneo-skin start     打开或唤回皮肤窗口\nneo-skin doctor    检查安装\nneo-skin status    检查连接和皮肤控件\nneo-skin on / off  启用或停用样式\nneo-skin sync status / apply / restore  查看、同步或恢复原生配色\nneo-skin theme     输出深色主题导入码');
 }
 main().catch(async err=>{
   const message=err.code?'桌面启动失败（'+err.code+'）。请执行 neo-skin doctor 检查。':err.message;

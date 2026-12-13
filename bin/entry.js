@@ -15,6 +15,21 @@ const invoke=async (exe,args)=>{
   catch(e){throw Error(e.stderr?.trim()||e.stdout?.trim()||e.message)}
 };
 export const nativeHost=home=>path.join(home,'cli','NEO-SKIN.exe');
+export async function inspectLinks(home,app,testRoot){
+  const exe=nativeHost(home);
+  if(!await exists(exe))throw Error('请先运行 neo-skin.cmd install。');
+  let output;
+  try{output=await invoke(exe,['--inspect',app,...(testRoot?[testRoot]:[])])}
+  catch{throw Error('快捷方式检查不可用。升级后请执行 neo-skin.cmd install 更新启动入口。')}
+  const rows=output.split(/\r?\n/).map((line,i)=>{
+    const [key,state,owned,dir]=line.split('\t');
+    if(key!==['DesktopDirectory','Programs'][i]||!dir||!path.isAbsolute(dir)||!['absent','official','other'].includes(state))throw Error('无法验证用户快捷方式目录。');
+    return {key,state,owned:owned==='yes',label:i?'开始菜单':'桌面',
+      original:path.join(dir,'ChatGPT.lnk'),skin:path.join(dir,'ChatGPT · NEO-SKIN.lnk')};
+  });
+  if(rows.length!==2)throw Error('快捷方式清单不完整。');
+  return rows;
+}
 export async function installLinks(home,app,testRoot){
   const exe=nativeHost(home),dir=path.dirname(exe);
   const compiler=['Framework64','Framework'].map(d=>path.join(process.env.SystemRoot,'Microsoft.NET',d,'v4.0.30319','csc.exe'));
