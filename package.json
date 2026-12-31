@@ -39,7 +39,7 @@
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "test:renderer": "node --test --test-name-pattern=\"^Wallpaper Engine|^v10 Engine|^v8 keep Engine|^NEO exclusive|^v12|^Ordinary wallpaper\" test/neo-v8.browser.mjs",
+    "test:renderer": "node --test --test-name-pattern=\"^Wallpaper Engine|^v10 Engine|^v8 keep Engine|^NEO exclusive|^v12|^Ordinary wallpaper|^v10 inline|^v13 summary|^v14 \" test/neo-v8.browser.mjs",
     "test:gates": "node src/tools/privacy-gate.mjs",
     "install:codex": "node bin/neo-codex.mjs install",
     "launch": "node bin/neo-codex.mjs launch"

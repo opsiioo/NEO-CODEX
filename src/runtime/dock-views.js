@@ -924,9 +924,9 @@ function typography(){
 
 
     const selector='[data-user-message-bubble],.bg-user-message,[data-composer-surface-variant]';
-    const layout=selector+',[data-app-shell-titlebar],[data-app-shell-main-surface],[data-app-action-timeline-scroll]';
+    const layout=selector+',[data-app-shell-titlebar],[data-app-shell-main-surface],[data-app-action-timeline-scroll],[data-plugin-contextual-sidebar]';
     const nodes=new Map();
-    let layer=null,root=null,raf=0,dirty=false,header=null,menu=null,main=null;
+    let layer=null,root=null,raf=0,dirty=false,header=null,menu=null,main=null,review=null;
     const schedule=(scan=false)=>{
       dirty=dirty||scan;
       if(!raf&&layer&&!disposedNeo&&!doc.hidden)raf=requestAnimationFrame(renderPanes);
@@ -958,7 +958,7 @@ function typography(){
       for(const [el,item] of nodes)discard(el,item);
       for(const col of faded)clearFade(col);
       layer?.style.removeProperty('--neo-top-size');
-      root=layer=header=menu=main=null;
+      root=layer=header=menu=main=review=null;
     }
     function scan(){
       layoutEpoch++;
@@ -970,12 +970,14 @@ function typography(){
       main=[...root.querySelectorAll('[data-app-shell-main-surface]')].find(active);
       header=(main||root).querySelector('[data-app-shell-titlebar]');
       menu=root.querySelector('[data-app-shell-frame] > :is(.h-toolbar-sm,[data-app-shell-application-menu-bar]):has(> [role=menubar]),[data-app-shell-frame] > [role=menubar]');
-      const watches=new Set([root,main,header,menu]);
+      review=[...root.querySelectorAll('aside[data-plugin-contextual-sidebar]:not([inert],[data-sidebar-collapsed="true"])')].find(active);
+      const watches=new Set([root,main,header,menu,review]);
       for(const el of next){
         if(!nodes.has(el)){visible.add(el);intersection.observe(el)}
         const item=nodes.get(el)||{composer:el.matches('[data-composer-surface-variant]')};
         item.scroll=el.closest('[data-app-action-timeline-scroll],[data-thread-scroll-viewport]');
-        item.pane=el.closest('[data-app-shell-main-pane],[data-app-shell-main-surface]');
+        item.sideChat=el.closest('[role="tabpanel"]:is([data-tab-id^="sidechat:"],[data-tab-id^="sidechat-loading:"]),aside[data-app-shell-focus-area="right-panel"] [role="tabpanel"]:has([data-thread-find-composer])');
+        item.pane=item.sideChat||el.closest('[data-app-shell-main-pane],[data-app-shell-main-surface]');
         item.bar=item.pane?.querySelector('[data-app-shell-titlebar]')||header;
         nodes.set(el,item);watches.add(el);watches.add(item.pane);watches.add(item.scroll);
       }
@@ -987,13 +989,17 @@ function typography(){
       if(dirty)scan();
       const cache=new Map();
       const rect=el=>{if(!el)return null;if(!cache.has(el))cache.set(el,el.getBoundingClientRect());return cache.get(el)};
-      const menuBottom=rect(menu)?.bottom||rect(main)?.top||0;
+      const railBox=rect(review);
+      const pageTop=rect(menu)?.bottom||rect(main)?.top||0;
+      const menuBottom=railBox?.width && railBox.top>0 ? Math.min(pageTop,railBox.top) : pageTop;
       const rail=de.getAttribute('data-codex-prism-side-ready')?parseFloat(de.style.getPropertyValue('--codex-prism-side-width'))||0:0;
       const stops=protectEditor(rect);
       if(layer===root)return;
       const batch=[];
       for(const [el,item] of nodes){
-        if(!visible.has(el)){
+        // A side chat has its own glass backdrop. A wallpaper sheet under
+        // it would be clipped to the main thread and hide the editor tint.
+        if(item.sideChat||!visible.has(el)){
           if(item.sheet)batch.push([el,item,null]);
           continue;
         }
@@ -1038,7 +1044,7 @@ function typography(){
         detach();
         if(!next||!host)return;
         layer=next;root=host;
-        mutations.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['data-app-shell-active-page','hidden','aria-hidden','data-app-shell-sidebar-open']});
+        mutations.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['data-app-shell-active-page','hidden','aria-hidden','data-app-shell-sidebar-open','data-sidebar-collapsed','data-tab-id']});
         dirty=true;
       }
       schedule();

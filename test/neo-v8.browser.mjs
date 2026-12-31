@@ -5292,3 +5292,287 @@ test('v10 Engine tabs, search and switching to a rendered web wallpaper without 
   assert.equal(await p.locator('#codex-prism-wallpaper-layer iframe').count(),0);
   await p.evaluate(()=>window.__codexPrismEnginePanel.dispose());
 });
+
+// Desktop shell surfaces can be remounted in a split or a floating portal.
+test('v13 summary, new tab and plan limits track live shared finish without opaque children', async t => {
+  const p = await fixture(t, {language:'zh-CN', liquidGlass:true, wallpaper:{enabled:true,scene:'aurora'}});
+  p.setDefaultTimeout(5000);
+  await p.evaluate(() => {
+    document.querySelector('#root').insertAdjacentHTML('beforeend', `<style>
+      #surfaces { --color-background-panel:#09090b; --app-shell-panel-background:#0e0e11 }
+      .bg-surface, .bg-surface-elevated-secondary, .bg-secondary-soft,
+      .sticky.top-2, .sticky.top-2::before, .sticky.top-2::after {background:#0e0e11}
+      #search-shell {background:linear-gradient(#0e0e11,#0e0e11)}
+      .sticky.top-2 {position:sticky;top:8px}
+      .sticky.top-2::before,.sticky.top-2::after {content:""}
+      [data-new-tab-scroll-root] {overflow-y:auto;height:200px}
+    </style><div id="surfaces">
+      <div id="finish-ref" data-user-message-bubble></div>
+      <div data-summary-panel-variant="summary" class="group/summary-panel">
+        <div class="sticky top-2 z-10 flex h-7 w-full bg-[var(--app-shell-panel-background,var(--color-surface))]">Sources<button>+</button></div>
+        <div class="bg-surface-secondary thumbnail"></div>
+      </div>
+      <div data-new-tab-scroll-root class="bg-surface">
+        <div id="search-shell" data-menu-overlay-surface class="[--color-background-viewer-control:var(--color-surface-elevated-secondary)]">
+          <input data-browser-sidebar-address-input="true">
+        </div><button class="min-h-22 rounded-2xl bg-secondary-soft">Terminal</button>
+      </div>
+      <div id="compact" class="h-full min-h-0 overflow-y-auto bg-surface flex-col p-2 select-none">
+        <div class="flex w-full flex-1 flex-col justify-center"><div class="sticky top-0 gap-6 bg-surface"><ul class="px-panel"></ul></div></div>
+      </div>
+      <div data-settings-panel class="contents" style="display:contents">
+        <div id="limits" class="rounded-2xl ring-inset ring-border-subtle [--settings-row-padding-inline:initial]"
+          style="background-color:var(--color-background-panel, var(--color-background-neutral-soft-alpha))">
+          <div role="progressbar" aria-valuenow="26"><div style="width:26%;background:white"></div></div>
+          <progress value="88" max="100"></progress>
+        </div>
+        <div id="other-setting" style="background-color:var(--color-background-panel)"></div>
+      </div>
+      <div id="unrelated" class="bg-surface"><button class="bg-secondary-soft"></button></div>
+    </div>`);
+    document.body.insertAdjacentHTML('beforeend', `<div id="float" class="group/summary-panel bg-surface-elevated-secondary" data-summary-panel-variant="summary">
+      <div class="sticky top-2 z-10 flex h-7 w-full bg-surface-elevated-secondary">Sources</div>
+    </div>`);
+  });
+  await p.keyboard.press('Alt+Shift+p');
+  await p.locator('[data-tab=appearance]').click();
+  const adjust = (key,value) => p.locator('[data-focus="neo/'+key+'"]').evaluate((e,n) => {
+    e.value=n; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change'));
+  },value);
+  for (const [mode,blur] of [['自定义',13],['无色',5],['跟随主题',18]]) {
+    await p.locator('.neo-unified [aria-label="'+mode+'"]').first().click();
+    if (mode !== '无色') await adjust('transparency', 37);
+    await adjust('frost',blur);
+    const result = await p.evaluate(() => {
+      const css = (s,pseudo) => getComputedStyle(document.querySelector(s),pseudo);
+      const ref = css('#finish-ref');
+      const surfaces = ['#surfaces [data-summary-panel-variant]','#float','[data-new-tab-scroll-root]','#compact','#limits'];
+      const mismatches = surfaces.filter(s => css(s).backgroundColor !== ref.backgroundColor ||
+        css(s).backdropFilter !== ref.backdropFilter || parseFloat(css(s).borderRadius) < 12);
+      const layers = ['#surfaces .sticky','#float .sticky','#compact .sticky'].flatMap(s =>
+        [null,'::before','::after'].map(part => css(s,part).backgroundColor));
+      const controls = [css('#search-shell'),css('[data-new-tab-scroll-root] button')];
+      return {mismatches, layers, tint:ref.backgroundColor, filter:ref.backdropFilter,
+        controls:controls.map(c => [c.backgroundColor,c.backgroundImage]), position:css('#float .sticky').position,
+        overflow:css('[data-new-tab-scroll-root]').overflowY,
+        unaffected:['#other-setting','#unrelated','#unrelated button','#limits [role=progressbar] div'].map(s=>css(s).backgroundColor)};
+    });
+    assert.deepEqual(result.mismatches,[],mode);
+    assert.ok(result.filter.includes('blur('+blur+'px)'));
+    assert.equal(result.tint==='rgba(0, 0, 0, 0)',mode==='无色');
+    assert.ok(result.layers.every(c => c==='rgba(0, 0, 0, 0)'));
+    assert.ok(result.controls.every(([color,image]) => color!=='rgb(14, 14, 17)' && image==='none'));
+    assert.equal(result.position,'sticky');
+    assert.equal(result.overflow,'auto');
+    assert.deepEqual(result.unaffected,['rgb(9, 9, 11)','rgb(14, 14, 17)','rgb(14, 14, 17)','rgb(255, 255, 255)']);
+    await p.locator('#float').evaluate(e=>e.replaceWith(e.cloneNode(true)));
+  }
+  const shell = p.locator('#search-shell');
+  const before = await shell.evaluate(e=>getComputedStyle(e).boxShadow);
+  await shell.locator('input').focus();
+  assert.notEqual(await shell.evaluate(e=>getComputedStyle(e).boxShadow),before);
+});
+
+// Check the composited result. A transparent element can still hide the
+// wallpaper when its parent paints the theme surface or a second tint.
+test('v13 summary, new tab and quota reveal the backdrop through native window wrappers', async t => {
+  const panel = 'bg-[var(--app-shell-panel-background,var(--color-surface))]';
+  const page = await fixture(t,{language:'zh-CN',liquidGlass:true,wallpaper:{enabled:true,scene:'aurora'}});
+  await page.evaluate(panel => {
+    document.querySelector('#root').insertAdjacentHTML('beforeend', `<style>
+      #pane-check {position:fixed;left:300px;top:200px;z-index:100;display:flex;width:1120px;height:160px;
+        background:rgb(38,174,222);--color-surface:#0e0e11;--color-background-panel:#09090b;
+        --color-surface-elevated-secondary:#242428}
+      #pane-check > * {position:relative;width:160px;height:160px;flex:0 0 160px}
+      #pane-check :is([role=tabpanel],.h-full,[data-settings-panel],[data-summary-panel-variant],
+          [data-new-tab-scroll-root],[data-radix-popover-content],.ring-border-subtle) {height:100%;width:100%}
+      [class~="${panel}"] {background-color:var(--app-shell-panel-background,var(--color-surface))}
+      .bg-surface {background:var(--color-surface)}
+      .bg-surface-elevated-secondary {background:var(--color-surface-elevated-secondary)}
+    </style>
+    <div id="pane-check">
+      <div style="background:var(--neo-paint);backdrop-filter:var(--neo-filter)"></div>
+      <aside data-app-shell-focus-area="right-panel"><div class="absolute top-0 bottom-0 right-0 h-full ${panel}">
+        <div class="relative flex min-h-0 min-w-0 flex-1 h-full ${panel}">
+          <div data-app-shell-tab-panel-controller="right" role="tabpanel">
+            <div data-new-tab-scroll-root class="bg-surface"><input data-browser-sidebar-address-input="true"></div>
+          </div>
+        </div>
+      </div></aside>
+      <aside data-pip-obstacle="thread-summary-panel" data-app-shell-focus-area="right-panel">
+        <div class="absolute top-0 bottom-0 h-full right-0 ${panel}">
+          <div class="group/summary-panel" data-summary-panel-variant="summary">
+            <div class="sticky top-2 h-7 ${panel}"></div>
+          </div>
+        </div>
+      </aside>
+      <div data-radix-popper-content-wrapper><div data-radix-popover-content role="dialog">
+        <div data-summary-panel-variant="summary" class="bg-surface-elevated-secondary"></div>
+      </div></div>
+      <div data-settings-panel="usage" class="relative isolate flex flex-col">
+        <div class="ring-1 ring-inset ring-border-subtle rounded-2xl [--settings-row-padding-inline:initial]"
+             style="background-color:var(--color-background-panel, var(--color-background-neutral-soft-alpha))">
+          <progress max="100" value="26"></progress>
+        </div>
+      </div>
+      <aside data-app-shell-focus-area="right-panel"><div class="h-full ${panel}">
+        <div data-app-shell-tab-panel-controller="right" role="tabpanel" inert aria-hidden="true" hidden>
+          <div data-new-tab-scroll-root></div>
+        </div>
+        <div role="tabpanel"></div>
+      </div></aside>
+      <aside data-app-shell-focus-area="right-panel"><div class="h-full ${panel}">
+        <div data-app-shell-tab-panel-controller="right" role="tabpanel">
+          <div class="h-full min-h-0 overflow-y-auto bg-surface">
+            <ul aria-label="Sources" class="flex flex-col px-4"><li></li></ul>
+          </div>
+        </div>
+      </div></aside>
+    </div>`);
+  },panel);
+  const strip=page.locator('#pane-check');
+  const sample=async () => page.evaluate(async png => {
+    const img=new Image(); img.src='data:image/png;base64,'+png; await img.decode();
+    const canvas=document.createElement('canvas'); canvas.width=img.width;canvas.height=img.height;
+    const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
+    return Array.from({length:7},(_,i)=>Array.from(ctx.getImageData(80+i*160,80,1,1).data).slice(0,3));
+  },(await strip.screenshot()).toString('base64'));
+  await page.keyboard.press('Alt+Shift+p');
+  await page.locator('[data-tab=appearance]').click();
+  for (const mode of ['自定义','无色','跟随主题']) {
+    await page.locator('.neo-unified [aria-label="'+mode+'"]').first().click();
+    if (mode!=='无色') await page.locator('[data-focus="neo/transparency"]').evaluate(e=>{
+      e.value=55;e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'));
+    });
+    const colors=await sample();
+    assert.deepEqual(colors[5],[14,14,17],'hidden tab must not strip an unrelated panel '+JSON.stringify(colors));
+    assert.ok(colors[0][2]>90,'reference must show the wallpaper');
+    assert.ok([1,2,3,4,6].every(i=>colors[i].every((v,k)=>Math.abs(v-colors[0][k])<=5)),
+      mode+' [reference, new tab, summary, popover, quota, other, sources list] '+JSON.stringify(colors));
+  }
+});
+
+// Windows 26.1218: the review rail starts at 36px, the main page at 44px.
+// A side chat mounts under a retained tab, outside the main thread's crop.
+test('v14 side chat keeps a glass editor, clears tab backings and restores non-chat tabs',async t=>{
+  const p=await fixture(t,{language:'zh-CN',liquidGlass:true,wallpaper:{enabled:true,scene:'aurora'}});
+  await p.setViewportSize({width:1653,height:790});
+  await p.evaluate(()=>{
+    document.querySelector('#root').insertAdjacentHTML('beforeend',`<style>
+      #right {position:fixed;inset:82px 0 0 auto;width:653px;--color-surface:#0e0e11}
+      #stack {display:flex;height:100%;background:var(--app-shell-panel-background,var(--color-surface))}
+      #side {flex:1;position:relative}
+      #right .bg-surface {background:var(--color-surface)}
+      #right .h-full {height:100%}
+      #right [data-composer-surface-variant] {position:absolute;bottom:16px;left:16px;right:16px;height:96px}
+      #right [data-thread-floating-chat-actions] > div {background:#242428}
+    </style><aside id="right" data-app-shell-focus-area="right-panel">
+      <div id="stack" class="relative flex min-h-0 min-w-0 flex-1 bg-[var(--app-shell-panel-background,var(--color-surface))]">
+        <div id="side" role="tabpanel" data-tab-id="sidechat:local" data-app-shell-tab-panel-controller="right">
+          <div class="h-full min-h-0 bg-surface">
+            <div data-thread-floating-chat-actions><div><button>Menu</button></div></div>
+            <div data-app-action-timeline-scroll><div data-thread-find-target="conversation"></div></div>
+            <div data-thread-find-composer><div data-composer-surface-variant="default"><textarea></textarea></div></div>
+          </div>
+        </div>
+      </div></aside>`);
+  });
+  const side=p.locator('#side');
+  for(const id of ['sidechat:local','sidechat:work:example','sidechat-loading:temp','temporary-tab']){
+    await side.evaluate((e,id)=>e.dataset.tabId=id,id);
+    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+    const x=await side.evaluate(e=>{
+      const read=n=>getComputedStyle(n), editor=e.querySelector('[data-composer-surface-variant]');
+      const a=e.parentElement.getBoundingClientRect(),b=e.getBoundingClientRect();
+      return {stack:read(e.parentElement).backgroundColor, child:read(e.firstElementChild).backgroundColor,
+        filter:read(e).backdropFilter, editor:read(editor).backgroundColor, pane:editor.hasAttribute('data-neo-pane'),
+        menu:read(e.querySelector('[data-thread-floating-chat-actions] > div')).backgroundColor,
+        gap:[b.left-a.left,b.top-a.top,a.right-b.right,a.bottom-b.bottom]};
+    });
+    assert.equal(x.stack,'rgba(0, 0, 0, 0)',JSON.stringify(x));
+    assert.equal(x.child,x.stack);
+    assert.match(x.filter,/blur/,id+JSON.stringify(x));
+    assert.equal(x.pane,false);
+    assert.equal(await side.evaluate(e=>getComputedStyle(e).backgroundColor),x.editor);
+    assert.notEqual(x.editor,x.stack);
+    assert.notEqual(x.menu,'rgb(36, 36, 40)');
+    assert.deepEqual(x.gap,[8,8,8,8]);
+  }
+  await side.locator('textarea').fill('side');
+  const paints=await side.evaluate(e=>{
+    const root=document.documentElement;
+    root.style.setProperty('--codex-prism-finish-color','#185da0');
+    root.style.setProperty('--codex-prism-finish-opacity','67%');
+    root.style.setProperty('--codex-prism-finish-filter','blur(9px)');
+    return ['custom','clear'].map(mode=>{
+      root.dataset.codexPrismFinish=mode;
+      return [e,e.querySelector('[data-composer-surface-variant]'),e.querySelector('[data-thread-floating-chat-actions] > div')]
+        .map(n=>[getComputedStyle(n).backgroundColor,getComputedStyle(n).backdropFilter]);
+    });
+  });
+  for(const [sheet,editor,actions] of paints){
+    assert.equal(editor[0],sheet[0]);
+    assert.ok(editor[1].startsWith(sheet[1])); // optional liquid lens follows the shared blur
+    assert.equal(actions[0],sheet[0]);
+    assert.equal(sheet[1],'blur(9px)');
+  }
+  assert.notEqual(paints[0][0][0],paints[1][0][0]);
+  assert.equal(paints[1][0][0],'rgba(0, 0, 0, 0)');
+  await side.evaluate(e=>{e.setAttribute('inert','');e.setAttribute('aria-hidden','true');e.hidden=true});
+  assert.equal(await p.locator('#stack').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(14, 14, 17)');
+  assert.ok(await p.locator('main [data-composer-surface-variant][data-neo-pane]').count());
+});
+
+test('v14 sticky plugin header, review rail and summary keep equal gaps without overlapping the frame',async t=>{
+  const p=await fixture(t,{language:'zh-CN',liquidGlass:true,wallpaper:{enabled:true,scene:'aurora'}});
+  await p.setViewportSize({width:1653,height:790});
+  await p.evaluate(()=>{
+    document.querySelector('main').style.top='8px';
+    document.querySelector('#root').insertAdjacentHTML('beforeend',`<style>
+      #plugins {position:fixed;inset:44px 0 0 260px;overflow:auto;scrollbar-gutter:stable both-edges}
+      #plugins [data-sticky]{position:sticky;height:144px;top:-16px}
+      #plugins [data-sticky]::before{position:absolute;content:"";inset:0}
+      #review {position:fixed;left:260px;top:36px;bottom:0;width:288px;display:flex;flex-direction:column}
+      #review [data-plugin-contextual-navigation]{flex:1}
+      #summary {position:fixed;top:82px;right:0;width:260px}
+      #summary [data-summary-panel-variant]{height:280px;width:100%;overflow:hidden}
+      #summary .sticky{position:sticky;top:8px;background:#0e0e11}
+    </style>
+    <div id="plugins" data-app-shell-inline-page-header><div style="height:1200px"><div data-sticky></div></div></div>
+    <aside id="review" data-plugin-contextual-sidebar data-sidebar-collapsed="false"><div data-plugin-contextual-navigation><input></div></aside>
+    <aside id="summary" data-app-shell-focus-area="right-panel" data-pip-obstacle="thread-summary-panel">
+      <div data-summary-panel-variant="summary"><section role="presentation"><div class="sticky top-2">Chats</div></section>
+      <section role="presentation"><div class="sticky top-2">Sources<button>+</button></div></section></div>
+    </aside>`);
+    document.querySelector('#plugins').scrollTop=200;
+  });
+  await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+  const inspect=()=>p.evaluate(()=>{
+    const css=(s,pseudo)=>getComputedStyle(document.querySelector(s),pseudo);
+    const box=s=>document.querySelector(s).getBoundingClientRect();
+    const gaps=s=>{const c=css(s,'::before');return [c.top,c.right,c.bottom,c.left].map(parseFloat)};
+    const s=box('#summary'),card=box('#summary [data-summary-panel-variant]');
+    return {gutter:css('#plugins').scrollbarGutter, header:gaps('#plugins [data-sticky]'), rail:gaps('#review'),
+      top:parseFloat(css('#codex-prism-wallpaper-layer').getPropertyValue('--neo-top-size')),
+      sticky:box('#plugins [data-sticky]').top, reviewStart:box('#review [data-plugin-contextual-navigation]').top,
+      summary:[card.left-s.left,card.top-s.top,s.right-card.right],
+      label:css('#summary .sticky').backdropFilter, divider:css('#summary section+section','::before').height};
+  });
+  const x=await inspect();
+  assert.equal(x.gutter,'stable',JSON.stringify(x));
+  assert.deepEqual(x.header,[8,8,8,8]);
+  assert.deepEqual(x.rail,x.header);
+  assert.equal(x.top,36);
+  assert.equal(x.reviewStart,44);
+  assert.equal(x.sticky,44);
+  assert.deepEqual(x.summary,[8,8,8]);
+  assert.equal(x.label,'none');
+  assert.equal(x.divider,'1px');
+  await p.locator('#review').evaluate(el=>el.remove());
+  await p.setViewportSize({width:1260,height:720});
+  await p.waitForFunction(()=>getComputedStyle(document.querySelector('#codex-prism-wallpaper-layer')).getPropertyValue('--neo-top-size')==='44px',null,{timeout:3000});
+  assert.deepEqual((await inspectHeader(p)),[8,8]);
+  function inspectHeader(page){return page.locator('#plugins [data-sticky]').evaluate(el=>{
+    const style=getComputedStyle(el,'::before');return [parseFloat(style.left),parseFloat(style.right)];
+  })}
+});

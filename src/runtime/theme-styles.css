@@ -747,7 +747,8 @@ html[data-codex-prism-neo="1"][data-codex-prism-wallpaper="1"]:not([data-codex-o
   }
   & #root :is([data-app-shell-frame],[data-app-shell-main-surface],[data-app-shell-surface-backing],
     [data-app-shell-page-surface],[data-app-shell-main-pane],[data-app-shell-pane-content-viewport],
-    [data-app-shell-tab-panel-controller],[data-app-shell-workspace-row],[data-app-shell-left-panel-appearance],
+    [data-app-shell-tab-panel-controller]:where(:not([data-tab-id^="sidechat:"],[data-tab-id^="sidechat-loading:"],aside[data-app-shell-focus-area="right-panel"] [role="tabpanel"]:has([data-thread-find-composer]))),
+    [data-app-shell-workspace-row],[data-app-shell-left-panel-appearance],
     [data-app-shell-workspace-row] > :where(aside:where(:not([data-plugin-contextual-sidebar])):has([data-sidebar-navigation-root])),[data-sidebar-nav-list],
     [data-app-shell-titlebar],[data-app-shell-fade]){
     background:transparent!important;box-shadow:none!important;border-color:transparent!important;
@@ -948,6 +949,9 @@ html[data-codex-prism-neo="1"][data-codex-prism-finish]:not([data-codex-os="linu
    hit testing and scroll containers. Only the material sheet is inset. */
 html[data-codex-prism-neo="1"][data-codex-prism-finish] #root {
   --neo-page-radius:clamp(12px,var(--cp-radius,18px),24px);
+  --neo-page-gap:8px;
+  /* Windows reserves a second scrollbar gutter on the left of Plugins. */
+  & [data-app-shell-inline-page-header] {scrollbar-gutter:stable!important}
   & :is([data-app-shell-inline-page-header],[data-space-home-header]) {
     & > * > [data-sticky], & > [data-sticky] {
       top:0!important;
@@ -955,7 +959,7 @@ html[data-codex-prism-neo="1"][data-codex-prism-finish] #root {
       border-color:transparent!important;
       box-shadow:none!important;
       &::before {
-        inset:5px 6px!important;
+        inset:var(--neo-page-gap)!important;
         background:var(--neo-paint)!important;
         backdrop-filter:var(--neo-filter)!important;
         border-radius:var(--neo-page-radius)!important;
@@ -976,7 +980,7 @@ html[data-codex-prism-neo="1"][data-codex-prism-finish] #root {
         border-radius:var(--neo-page-radius)!important;
         box-shadow:inset 0 0 0 1px var(--neo-rim)!important;
         margin-block:4px 8px;
-        width:calc(100% - 12px);
+        width:calc(100% - 2 * var(--neo-page-gap));
       }
     }
   }
@@ -987,14 +991,19 @@ html[data-codex-prism-neo="1"][data-codex-prism-finish] #root {
     border-color:transparent!important;
     isolation:isolate;
     &::before{
-      content:"";position:absolute;inset:6px;z-index:-1;pointer-events:none;
+      content:"";position:absolute;inset:var(--neo-page-gap);z-index:-1;pointer-events:none;
       border-radius:var(--neo-page-radius)!important;
       background:var(--neo-paint)!important;
       backdrop-filter:var(--neo-filter)!important;
       box-shadow:inset 0 0 0 1px var(--neo-rim)!important;
     }
     &[inert]::before,&[data-sidebar-collapsed="true"]::before{content:none}
-    & [data-plugin-contextual-navigation]{background:transparent!important}
+    & [data-plugin-contextual-navigation]{
+      background:transparent!important;
+      margin:var(--neo-page-gap);
+      border-radius:var(--neo-page-radius);
+      min-width:0;
+    }
   }
   & .messaging-root :is(.message-row .message-bubble,.message-bubble-group .message-bubble,.incoming-message-surface):not(:is(.message-bubble,.incoming-message-surface) *),
   & .messaging-root :is(.conversation-footer,[data-role="composer"]) button.ps-3.rounded-full,
@@ -1005,4 +1014,128 @@ html[data-codex-prism-neo="1"][data-codex-prism-finish] #root {
     box-shadow:inset 0 0 0 1px var(--neo-rim)!important;
   }
   & .messaging-root :is(.message-bubble,.incoming-message-surface){--message-bubble-radius:var(--neo-page-radius)}
+}
+
+/* Summary cards can mount in a portal outside #root. The compact new tab
+   has no scroll-root marker, so match its immediate action stack only. */
+html[data-codex-prism-neo="1"][data-codex-prism-finish] {
+  /* The window edge and tab stack both use this fill. A retained hidden
+     tab must never make the active file viewer or terminal transparent. */
+  & aside[data-app-shell-focus-area="right-panel"]:is(
+    [data-pip-obstacle="thread-summary-panel"],
+    :has([role="tabpanel"]:not([hidden],[inert],[aria-hidden="true"]):is([data-tab-id^="sidechat:"],[data-tab-id^="sidechat-loading:"])),
+    :has([role="tabpanel"]:not([hidden],[inert],[aria-hidden="true"]) :is(
+      [data-new-tab-scroll-root],[data-summary-panel-variant],[data-thread-find-composer],
+      .bg-surface.h-full.min-h-0.overflow-y-auto > ul[aria-label].flex-col.px-4,
+      .bg-surface.h-full.overflow-y-auto.flex-col.p-2.select-none > .justify-center > .sticky.top-0.gap-6.bg-surface
+    ))
+  ),
+  & [class*="bg-[var(--app-shell-panel-background"]:has(
+    [role="tabpanel"]:not([hidden],[inert],[aria-hidden="true"]):is([data-tab-id^="sidechat:"],[data-tab-id^="sidechat-loading:"]),
+    :is([data-summary-panel-variant],[data-new-tab-scroll-root]):not(:is([hidden],[inert],[aria-hidden="true"]) *)
+  ) {
+    --app-shell-panel-background:transparent!important;
+  }
+
+  /* Only the island inside a summary portal should own the paint. */
+  & :is(#root,body) :is([data-radix-popover-content],[data-radix-popper-content-wrapper] > div,[role="dialog"]):has([data-summary-panel-variant]) {
+    background:transparent!important;
+    box-shadow:none!important;
+    backdrop-filter:none!important;
+    border-color:transparent!important;
+  }
+
+  & :is(
+    [data-summary-panel-variant],
+    [data-new-tab-scroll-root],
+    aside[data-app-shell-focus-area="right-panel"] [role="tabpanel"] .bg-surface.h-full.min-h-0.overflow-y-auto:has(> ul[aria-label].flex-col.px-4),
+    .bg-surface.h-full.overflow-y-auto.flex-col.p-2.select-none:has(> .justify-center > .sticky.top-0.gap-6.bg-surface),
+    [data-settings-panel] :is([style*="--color-background-panel"],[class*="--settings-row-padding-inline"]):is(.ring-border-subtle,.rounded-2xl):has([role="progressbar"],progress)
+  ) {
+    background:var(--neo-paint)!important;
+    backdrop-filter:var(--neo-filter)!important;
+    border-radius:var(--neo-page-radius,clamp(12px,var(--cp-radius,18px),24px))!important;
+    border-color:var(--neo-rim)!important;
+    box-shadow:inset 0 0 0 1px var(--neo-rim)!important;
+  }
+
+  /* The boxed settings page already has the shared finish. Leave its
+     meters on that sheet. display:contents pages need the card paint. */
+  & #root [data-settings-panel]:not(.contents)
+    :is([style*="--color-background-panel"],[class*="--settings-row-padding-inline"]):is(.ring-border-subtle,.rounded-2xl):has([role="progressbar"],progress) {
+    background:transparent!important;
+    backdrop-filter:none!important;
+    box-shadow:inset 0 0 0 1px var(--cp-line)!important;
+  }
+
+  /* Keep the resize boundary outside the card. The tab id also covers
+     Work chats and loading states before a composer is mounted. */
+  & #root [role="tabpanel"]:is([data-tab-id^="sidechat:"],[data-tab-id^="sidechat-loading:"],
+    aside[data-app-shell-focus-area="right-panel"] [role="tabpanel"]:has([data-thread-find-composer])) {
+    --app-shell-panel-background:transparent!important;
+    margin:var(--neo-page-gap)!important;
+    border-radius:var(--neo-page-radius)!important;
+    background:var(--neo-paint)!important;
+    backdrop-filter:var(--neo-filter)!important;
+    box-shadow:inset 0 0 0 1px var(--neo-rim)!important;
+    overflow:clip;
+    & :is(.bg-surface,.bg-surface-primary,[class*="bg-[var(--app-shell-panel-background"]):is(.h-full,.min-h-0,.flex-1),
+    & :is([data-thread-scroll-viewport],[data-app-action-timeline-scroll],[data-thread-scroll-footer],[data-thread-find-composer]) {
+      background:transparent!important;
+    }
+    & [data-thread-floating-chat-actions] > div {
+      --color-background-viewer-control:transparent!important;
+      background:var(--neo-paint)!important;
+      border-radius:999px;
+      box-shadow:inset 0 0 0 1px var(--cp-line)!important;
+      &::before{background:transparent!important;box-shadow:none!important}
+    }
+  }
+
+  /* Leave a consistent gutter inside a docked summary, without shrinking
+     its detached popover or changing the width of the resize handle. */
+  & #root aside[data-app-shell-focus-area="right-panel"] [data-summary-panel-variant="summary"] {
+    margin:var(--neo-page-gap)!important;
+    width:calc(100% - 2 * var(--neo-page-gap))!important;
+    max-height:calc(100% - 2 * var(--neo-page-gap))!important;
+    box-sizing:border-box;
+  }
+  & [data-summary-panel-variant="summary"] {
+    & section[role="presentation"] {position:relative}
+    & section[role="presentation"]::after {content:none!important}
+    & section[role="presentation"] + section[role="presentation"]::before {
+      content:"";position:absolute;top:0;inset-inline:16px;height:1px;
+      background:color-mix(in srgb,currentColor 13%,transparent);pointer-events:none;
+    }
+    & .sticky.top-2 {
+      font-weight:550;
+      color:color-mix(in srgb,var(--cp-ink) 88%,transparent);
+      backdrop-filter:none!important;
+    }
+  }
+
+  /* Native sticky labels paint a cap and a fading edge over the panel. */
+  & [data-summary-panel-variant] .sticky:is(.top-2,[class*="--app-shell-panel-background"],.bg-surface-elevated-secondary),
+  & .bg-surface.h-full.overflow-y-auto.flex-col.p-2.select-none > .justify-center > .sticky.top-0.gap-6.bg-surface {
+    background:transparent!important;
+    backdrop-filter:none!important;
+    &::before, &::after {background:transparent!important}
+  }
+
+  /* Keep the address field and action tiles distinct on the shared sheet.
+     No overrides on the browser toolbar once the tab opens a document. */
+  & [data-new-tab-scroll-root] {
+    & :is([class*="--color-background-viewer-control:"],.bg-secondary-soft.rounded-2xl) {
+      background:color-mix(in srgb,currentColor 7%,transparent)!important;
+      border-color:var(--cp-line)!important;
+      &:is(:hover,:focus-within) {
+        background:color-mix(in srgb,currentColor 14%,transparent)!important;
+      }
+    }
+    & [class*="--color-background-viewer-control:"] {
+      --color-background-viewer-control:transparent!important;
+      box-shadow:inset 0 0 0 1px var(--cp-line)!important;
+      &:focus-within {box-shadow:inset 0 0 0 1px var(--cp-tint)!important}
+    }
+  }
 }
